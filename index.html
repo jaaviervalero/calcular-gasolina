@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gasolina entre Amigos</title>
+<meta name="description" content="Calcula cuánto cuesta un viaje en coche: kilómetros, peajes, gasolina y cuánto paga cada uno.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--text:#1b1f24;--muted:#5f6b7a;--border:#e2e6eb;
+  --accent:#e8590c;--accent-2:#1971c2;--ok:#2b8a3e;--okbg:#ebfbee;--warnbg:#fff4e6;
+  --input:#fff;--shadow:0 1px 3px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111418;--card:#1a1e24;--text:#e8eaed;--muted:#9aa4b1;--border:#2c323a;
+    --accent:#ff7a2e;--accent-2:#4dabf7;--ok:#69db7c;--okbg:#14261a;--warnbg:#2b1d10;
+    --input:#14181d;--shadow:none;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111418;--card:#1a1e24;--text:#e8eaed;--muted:#9aa4b1;--border:#2c323a;
+  --accent:#ff7a2e;--accent-2:#4dabf7;--ok:#69db7c;--okbg:#14261a;--warnbg:#2b1d10;
+  --input:#14181d;--shadow:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+header h1{margin:0;font-size:1.7rem}
+header p{margin:4px 0 20px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+.grid>*{min-width:0}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow)}
+.card h2{font-size:1rem;margin:0 0 12px}
+label{display:block;font-size:.85rem;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--input);color:var(--text);font:inherit}
+input:focus{outline:2px solid var(--accent-2);outline-offset:-1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.check{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--text);font-size:.92rem}
+.check input{width:auto}
+.hint{font-size:.78rem;color:var(--muted);margin-top:3px}
+hr{border:0;border-top:1px solid var(--border);margin:16px 0}
+button{width:100%;margin-top:16px;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:600 1rem system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.swap{width:auto;margin:6px 0 0;padding:4px 10px;background:transparent;color:var(--accent-2);border:1px solid var(--border);font-size:.82rem}
+#map{height:340px;border-radius:12px;border:1px solid var(--border);margin-bottom:16px;z-index:0}
+.routes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:560px){.routes{grid-template-columns:1fr}}
+.route{border:2px solid var(--border);border-radius:12px;padding:14px;background:var(--card)}
+.route.best{border-color:var(--ok)}
+.route h3{margin:0 0 2px;font-size:1rem;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:none}
+.badge{font-size:.7rem;background:var(--ok);color:#fff;padding:2px 7px;border-radius:99px;margin-left:auto}
+.kv{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed var(--border);font-size:.92rem}
+.kv:last-child{border:0}
+.kv span:first-child{color:var(--muted)}
+.big{font-size:1.5rem;font-weight:700;margin:8px 0 2px}
+.small{font-size:.8rem;color:var(--muted)}
+.verdict{border-radius:12px;padding:14px 16px;margin-bottom:16px;background:var(--okbg);border:1px solid var(--ok)}
+.verdict.warn{background:var(--warnbg);border-color:var(--accent)}
+.verdict strong{display:block;font-size:1.05rem;margin-bottom:2px}
+.err{color:#e03131;margin-top:10px;font-size:.9rem}
+.empty{color:var(--muted);text-align:center;padding:30px 10px}
+.toll-override{margin-top:8px}
+.toll-override input{padding:6px 9px;font-size:.88rem}
+.suggest{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--border);font-size:.85rem}
+.suggest button{width:auto;margin:8px 0 0;padding:6px 12px;font-size:.85rem;background:var(--accent-2)}
+.stations{margin-top:16px}
+.stations h3{font-size:1rem;margin:0 0 4px}
+.st{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--border);font-size:.9rem}
+.st:last-child{border:0}
+.st .price{font-weight:700;font-size:1.05rem;min-width:70px}
+.st .info{flex:1;min-width:0}
+.st .info div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st a{color:var(--accent-2);font-size:.82rem;white-space:nowrap}
+.cheap{color:var(--ok)}
+.tabs{display:flex;gap:6px;margin:8px 0}
+.tabs button{width:auto;margin:0;padding:5px 12px;font-size:.85rem;background:transparent;color:var(--text);border:1px solid var(--border)}
+.tabs button.on{background:var(--accent-2);color:#fff;border-color:var(--accent-2)}
+footer{margin-top:28px;font-size:.78rem;color:var(--muted)}
+footer a{color:var(--accent-2)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⛽ Gasolina entre Amigos</h1>
+    <p>Pon origen y destino: te calculo kilómetros, peajes, gasolina y cuánto paga cada uno. Y si los peajes no compensan, te lo digo.</p>
+  </header>
+
+  <div class="grid">
+    <form class="card" id="form" autocomplete="off">
+      <h2>Ruta</h2>
+      <label for="from">Origen</label>
+      <input id="from" required placeholder="Ej: Zaragoza">
+      <label for="to">Destino</label>
+      <input id="to" required placeholder="Ej: Aeropuerto de Barcelona">
+      <button type="button" class="swap" id="swap">⇅ Intercambiar</button>
+      <label class="check"><input type="checkbox" id="roundtrip"> Ida y vuelta</label>
+
+      <hr>
+      <h2>Coche y gente</h2>
+      <div class="row">
+        <div><label for="cons">Consumo (L/100 km)</label><input id="cons" type="number" step="0.1" min="1" value="6.5"></div>
+        <div><label for="people">Personas</label><input id="people" type="number" min="1" step="1" value="4"></div>
+      </div>
+
+      <label for="fuel">Combustible</label>
+      <select id="fuel">
+        <option value="Precio Gasolina 95 E5">Gasolina 95</option>
+        <option value="Precio Gasolina 98 E5">Gasolina 98</option>
+        <option value="Precio Gasoleo A">Diésel</option>
+      </select>
+      <label>Precio combustible (€/L)</label>
+      <div class="row3">
+        <div><input id="pmin" type="number" step="0.001" min="0" value="1.45" aria-label="Precio mínimo"><div class="hint">Mínimo</div></div>
+        <div><input id="pmid" type="number" step="0.001" min="0" value="1.55" aria-label="Precio actual"><div class="hint">Actual</div></div>
+        <div><input id="pmax" type="number" step="0.001" min="0" value="1.70" aria-label="Precio máximo"><div class="hint">Máximo</div></div>
+      </div>
+      <div class="suggest" id="suggest">Cargando precios de hoy en España…</div>
+
+      <hr>
+      <h2>Peajes</h2>
+      <div class="row">
+        <div><label for="tollrate">Peaje estimado (€/km)</label><input id="tollrate" type="number" step="0.01" min="0" value="0.12"></div>
+        <div><label for="timeval">Tu tiempo vale (€/h)</label><input id="timeval" type="number" step="1" min="0" value="20"></div>
+      </div>
+      <div class="hint">Si pagar el peaje te cuesta más de lo que vale el tiempo que ahorras, te recomiendo evitarlo. Ej: 20 € para ahorrar 10 min = 120 €/h → no compensa.</div>
+
+      <button type="submit" id="go">Calcular</button>
+      <div class="err" id="err"></div>
+    </form>
+
+    <section>
+      <div id="map"></div>
+      <div id="results"><div class="card empty">Rellena la ruta y dale a <b>Calcular</b>.</div></div>
+    </section>
+  </div>
+
+  <footer>
+    Rutas: <a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noopener">Valhalla</a> (servidor de FOSSGIS) · Búsqueda: <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Precios: <a href="https://geoportalgasolineras.es/" target="_blank" rel="noopener">Ministerio para la Transición Ecológica</a>.
+    El precio del peaje es una estimación por km de autopista de pago; si sabes el precio real, escríbelo en la tarjeta de la ruta.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const FIELDS = ['fuel','from','to','cons','people','pmin','pmid','pmax','tollrate','timeval'];
+const COLORS = { toll: '#e8590c', free: '#1971c2' };
+
+// ---- Guardar/cargar preferencias ----
+try {
+  const saved = JSON.parse(localStorage.getItem('gasolina-amigos') || '{}');
+  FIELDS.forEach(f => { if (saved[f] != null) $(f).value = saved[f]; });
+  if (saved.roundtrip) $('roundtrip').checked = true;
+} catch (e) {}
+function save() {
+  try {
+    const o = {}; FIELDS.forEach(f => o[f] = $(f).value); o.roundtrip = $('roundtrip').checked;
+    localStorage.setItem('gasolina-amigos', JSON.stringify(o));
+  } catch (e) {}
+}
+
+// ---- Mapa ----
+const map = L.map('map').setView([40.2, -3.7], 5);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18, attribution: '© OpenStreetMap'
+}).addTo(map);
+let layers = L.layerGroup().addTo(map);
+
+// ---- Utilidades ----
+const fmtEur = n => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' });
+const fmtKm = n => n.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' km';
+function fmtTime(sec) {
+  const m = Math.round(sec / 60), h = Math.floor(m / 60);
+  return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+}
+const num = id => parseFloat($(id).value) || 0;
+
+function decodePolyline(str, precision = 6) {
+  let index = 0, lat = 0, lng = 0, coords = [], factor = Math.pow(10, precision);
+  while (index < str.length) {
+    let b, shift = 0, result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lat += (result & 1) ? ~(result >> 1) : (result >> 1);
+    shift = 0; result = 0;
+    do { b = str.charCodeAt(index++) - 63; result |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+    lng += (result & 1) ? ~(result >> 1) : (result >> 1);
+    coords.push([lat / factor, lng / factor]);
+  }
+  return coords;
+}
+
+async function geocode(q) {
+  const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=es&q=' + encodeURIComponent(q);
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('No se pudo buscar "' + q + '"');
+  const d = await r.json();
+  if (!d.length) throw new Error('No encuentro "' + q + '". Prueba a ser más específico.');
+  return { lat: +d[0].lat, lon: +d[0].lon, name: d[0].display_name };
+}
+
+async function route(a, b, useTolls) {
+  const body = {
+    locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }],
+    costing: 'auto',
+    costing_options: { auto: { use_tolls: useTolls } },
+    units: 'km', language: 'es-ES',
+    directions_options: { units: 'km' }
+  };
+  const r = await fetch('https://valhalla1.openstreetmap.de/route', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const d = await r.json();
+  if (!r.ok || !d.trip) throw new Error(d.error || 'No se encontró ruta en coche entre esos puntos.');
+  const leg = d.trip.legs[0];
+  const tollKm = leg.maneuvers.filter(m => m.toll).reduce((s, m) => s + m.length, 0);
+  const tollRoads = [...new Set(leg.maneuvers.filter(m => m.toll).flatMap(m => m.street_names || []))];
+  return {
+    km: d.trip.summary.length, sec: d.trip.summary.time,
+    tollKm, tollRoads, hasToll: d.trip.summary.has_toll || tollKm > 0,
+    shape: decodePolyline(leg.shape)
+  };
+}
+
+// ---- Cálculo ----
+let state = null;               // { a, b, toll, free }
+const overrides = { toll: null, free: null };
+
+function costs(r, key) {
+  const mult = $('roundtrip').checked ? 2 : 1;
+  const km = r.km * mult, sec = r.sec * mult;
+  const liters = km * num('cons') / 100;
+  const estToll = r.tollKm * num('tollrate') * mult;
+  const toll = overrides[key] != null ? overrides[key] * mult : estToll;
+  const fuel = { min: liters * num('pmin'), mid: liters * num('pmid'), max: liters * num('pmax') };
+  const total = { min: fuel.min + toll, mid: fuel.mid + toll, max: fuel.max + toll };
+  return { km, sec, liters, toll, estToll, fuel, total, mult };
+}
+
+function render() {
+  if (!state) return;
+  save();
+  const people = Math.max(1, Math.round(num('people')));
+  const same = !state.toll.hasToll || (Math.abs(state.toll.km - state.free.km) < 0.5 && Math.abs(state.toll.sec - state.free.sec) < 30);
+  const cT = costs(state.toll, 'toll'), cF = costs(state.free, 'free');
+
+  // Recomendación
+  let best = 'free', verdict;
+  if (same) {
+    verdict = `<div class="verdict"><strong>Ruta sin peajes 👌</strong>La ruta más rápida no tiene peajes, así que no hay nada que decidir.</div>`;
+  } else {
+    const savedMin = (cF.sec - cT.sec) / 60;
+    const extraEur = cT.total.mid - cF.total.mid;   // lo que cuesta de más ir por peaje (peaje ± diferencia de gasolina)
+    const timeVal = num('timeval');
+    const eurPerHour = savedMin > 0 ? extraEur / (savedMin / 60) : Infinity;
+    if (savedMin <= 0 || extraEur <= 0) {
+      best = extraEur <= 0 && savedMin >= 0 ? 'toll' : 'free';
+      verdict = best === 'toll'
+        ? `<div class="verdict"><strong>Coge la de peajes</strong>Es más rápida y además sale igual o más barata.</div>`
+        : `<div class="verdict"><strong>Evita los peajes</strong>La ruta sin peajes no es más lenta. Pagar no tiene sentido.</div>`;
+    } else if (eurPerHour > timeVal) {
+      best = 'free';
+      verdict = `<div class="verdict"><strong>Evita los peajes: no compensa</strong>Pagarías <b>${fmtEur(extraEur)}</b> de más para ahorrar solo <b>${Math.round(savedMin)} min</b> (equivale a ${fmtEur(eurPerHour)}/h, más que los ${fmtEur(timeVal)}/h que vale tu tiempo). Son ${fmtEur(extraEur / people)} por persona que os ahorráis.</div>`;
+    } else {
+      best = 'toll';
+      verdict = `<div class="verdict warn"><strong>Los peajes compensan</strong>Por <b>${fmtEur(extraEur)}</b> más (${fmtEur(extraEur / people)}/persona) ahorras <b>${Math.round(savedMin)} min</b> (${fmtEur(eurPerHour)}/h, por debajo de tus ${fmtEur(timeVal)}/h).</div>`;
+    }
+  }
+
+  const card = (key, r, c, title, isBest) => `
+    <div class="route ${isBest ? 'best' : ''}">
+      <h3><span class="dot" style="background:${COLORS[key]}"></span>${title}${isBest ? '<span class="badge">Recomendada</span>' : ''}</h3>
+      <div class="small">${c.mult === 2 ? 'Ida y vuelta' : 'Solo ida'}</div>
+      <div class="big">${fmtEur(c.total.mid)}</div>
+      <div class="small">Rango: ${fmtEur(c.total.min)} – ${fmtEur(c.total.max)}</div>
+      <div class="big" style="font-size:1.15rem">${fmtEur(c.total.mid / people)} <span class="small">/ persona (${people})</span></div>
+      <div class="small">Rango: ${fmtEur(c.total.min / people)} – ${fmtEur(c.total.max / people)}</div>
+      <hr>
+      <div class="kv"><span>Distancia</span><span>${fmtKm(c.km)}</span></div>
+      <div class="kv"><span>Tiempo</span><span>${fmtTime(c.sec)}</span></div>
+      <div class="kv"><span>Combustible</span><span>${c.liters.toFixed(1)} L · ${fmtEur(c.fuel.mid)}</span></div>
+      <div class="kv"><span>Km de peaje</span><span>${fmtKm(r.tollKm * c.mult)}</span></div>
+      <div class="kv"><span>Peajes ${overrides[key] != null ? '(tuyo)' : '(estimado)'}</span><span>${fmtEur(c.toll)}</span></div>
+      ${r.tollRoads.length ? `<div class="small">Vías de pago: ${r.tollRoads.slice(0, 6).join(', ')}</div>` : ''}
+      ${r.tollKm > 0 ? `<div class="toll-override"><label for="ov-${key}">¿Precio real del peaje (solo ida, €)?</label>
+        <input id="ov-${key}" type="number" step="0.01" min="0" placeholder="${(r.tollKm * num('tollrate')).toFixed(2)}" value="${overrides[key] ?? ''}"></div>` : ''}
+    </div>`;
+
+  state.best = same ? 'free' : best;
+  $('results').innerHTML = verdict + (same
+    ? `<div class="routes" style="grid-template-columns:1fr">${card('free', state.free, cF, 'Ruta más rápida', true)}</div>`
+    : `<div class="routes">${card('toll', state.toll, cT, 'Con peajes (más rápida)', best === 'toll')}${card('free', state.free, cF, 'Sin peajes', best === 'free')}</div>`)
+    + `<div class="card stations" id="stations"></div>`;
+  renderStations();
+
+  ['toll', 'free'].forEach(k => {
+    const el = $('ov-' + k);
+    if (el) el.addEventListener('change', () => { overrides[k] = el.value === '' ? null : parseFloat(el.value); render(); });
+  });
+}
+
+function drawMap() {
+  layers.clearLayers();
+  const same = !state.toll.hasToll;
+  if (!same) L.polyline(state.toll.shape, { color: COLORS.toll, weight: 5, opacity: .8 }).addTo(layers).bindTooltip('Con peajes');
+  const free = L.polyline(state.free.shape, { color: COLORS.free, weight: 5, opacity: .8, dashArray: same ? null : '8 6' }).addTo(layers).bindTooltip('Sin peajes');
+  L.marker([state.a.lat, state.a.lon]).addTo(layers).bindTooltip('Origen');
+  L.marker([state.b.lat, state.b.lon]).addTo(layers).bindTooltip('Destino');
+  map.fitBounds(free.getBounds().extend(L.polyline(state.toll.shape).getBounds()), { padding: [24, 24] });
+}
+
+// ---- Precios de gasolineras (datos oficiales del Ministerio) ----
+let stations = null, stationsPromise = null, usedSuggestion = false;
+const parseEs = v => v ? parseFloat(String(v).replace(',', '.')) : NaN;
+function loadStations() {
+  if (!stationsPromise) {
+    stationsPromise = fetch('https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/')
+      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(d => {
+        stations = { date: d.Fecha, list: d.ListaEESSPrecio.map(e => ({
+          name: (e['Rótulo'] || '').trim(), addr: e['Dirección'], town: e['Municipio'], prov: e['Provincia'],
+          lat: parseEs(e['Latitud']), lon: parseEs(e['Longitud (WGS84)']), hours: e['Horario'], raw: e
+        })).filter(s => !isNaN(s.lat) && !isNaN(s.lon)) };
+        return stations;
+      });
+    stationsPromise.catch(() => { stationsPromise = null; });
+  }
+  return stationsPromise;
+}
+const fuelName = () => $('fuel').selectedOptions[0].textContent;
+const priceOf = s => parseEs(s.raw[$('fuel').value]);
+function quantile(sorted, q) { const i = (sorted.length - 1) * q, lo = Math.floor(i); return sorted[lo] + (sorted[Math.ceil(i)] - sorted[lo]) * (i - lo); }
+
+function nationalStats() {
+  const prices = stations.list.map(priceOf).filter(p => p > 0.3).sort((a, b) => a - b);
+  const mean = prices.reduce((a, b) => a + b, 0) / prices.length;
+  return { n: prices.length, mean, p10: quantile(prices, .1), p90: quantile(prices, .9), min: prices[0] };
+}
+
+function renderSuggest() {
+  if (!stations) return;
+  const st = nationalStats();
+  const f = n => n.toFixed(3).replace('.', ',') + ' €';
+  $('suggest').innerHTML = `<b>${fuelName()} en España hoy</b> (${st.n.toLocaleString('es-ES')} gasolineras, ${stations.date.split(' ')[0]}):<br>
+    Media <b>${f(st.mean)}</b> · baratas ${f(st.p10)} · caras ${f(st.p90)}
+    <br><button type="button" id="useAvg">Usar estos precios</button>`;
+  $('useAvg').onclick = () => applySuggestion(st);
+}
+function applySuggestion(st) {
+  $('pmin').value = st.p10.toFixed(3); $('pmid').value = st.mean.toFixed(3); $('pmax').value = st.p90.toFixed(3);
+  usedSuggestion = true; render();
+}
+
+function haversine(aLat, aLon, bLat, bLon) {
+  const R = 6371, toR = Math.PI / 180, dLat = (bLat - aLat) * toR, dLon = (bLon - aLon) * toR;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * toR) * Math.cos(bLat * toR) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function nearOrigin(radiusKm = 10) {
+  const { a } = state;
+  return stations.list.map(s => ({ s, p: priceOf(s), d: haversine(a.lat, a.lon, s.lat, s.lon) }))
+    .filter(x => x.p > 0.3 && x.d <= radiusKm).sort((x, y) => x.p - y.p || x.d - y.d);
+}
+function alongRoute(shape, maxKm = 2) {
+  // Puntos de la ruta cada ~1 km para comparar rápido
+  const pts = [shape[0]]; let acc = 0;
+  for (let i = 1; i < shape.length; i++) {
+    acc += haversine(shape[i - 1][0], shape[i - 1][1], shape[i][0], shape[i][1]);
+    if (acc >= 1) { pts.push(shape[i]); acc = 0; }
+  }
+  pts.push(shape[shape.length - 1]);
+  const lats = pts.map(p => p[0]), lons = pts.map(p => p[1]), pad = 0.05;
+  const minLa = Math.min(...lats) - pad, maxLa = Math.max(...lats) + pad, minLo = Math.min(...lons) - pad, maxLo = Math.max(...lons) + pad;
+  const out = [];
+  for (const s of stations.list) {
+    if (s.lat < minLa || s.lat > maxLa || s.lon < minLo || s.lon > maxLo) continue;
+    const p = priceOf(s); if (!(p > 0.3)) continue;
+    let best = Infinity, idx = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const dl = Math.abs(pts[i][0] - s.lat); if (dl > 0.03) continue;
+      const d = haversine(pts[i][0], pts[i][1], s.lat, s.lon); if (d < best) { best = d; idx = i; }
+    }
+    if (best <= maxKm) out.push({ s, p, d: best, km: idx });
+  }
+  return out.sort((x, y) => x.p - y.p);
+}
+
+let stationLayer = L.layerGroup().addTo(map), stationTab = 'origin';
+function renderStations() {
+  const box = $('stations'); if (!box) return;
+  stationLayer.clearLayers();
+  if (!state) return;
+  if (!stations) { box.innerHTML = '<div class="small">Cargando gasolineras…</div>'; return; }
+  const routeShape = (state.best === 'toll' ? state.toll : state.free).shape;
+  const list = (stationTab === 'origin' ? nearOrigin(10) : alongRoute(routeShape, 2)).slice(0, 6);
+  const avg = nationalStats().mean;
+  const liters = num('cons') * (state.best === 'toll' ? state.toll.km : state.free.km) * ($('roundtrip').checked ? 2 : 1) / 100;
+  const rows = list.map((x, i) => {
+    const diff = x.p - avg;
+    const gm = `https://www.google.com/maps/dir/?api=1&destination=${x.s.lat},${x.s.lon}`;
+    L.circleMarker([x.s.lat, x.s.lon], { radius: 7, color: '#fff', weight: 2, fillColor: '#2b8a3e', fillOpacity: 1 })
+      .addTo(stationLayer).bindPopup(`<b>${x.s.name}</b><br>${x.s.addr}, ${x.s.town}<br><b>${x.p.toFixed(3)} €/L</b><br>${x.s.hours}`);
+    return `<div class="st"><div class="price ${diff < 0 ? 'cheap' : ''}">${x.p.toFixed(3).replace('.', ',')} €</div>
+      <div class="info"><div><b>${x.s.name}</b> · ${x.s.town}</div>
+      <div class="small">${x.s.addr} · ${stationTab === 'origin' ? x.d.toFixed(1) + ' km del origen' : 'km ' + x.km + ' de la ruta, a ' + x.d.toFixed(1) + ' km'} · ${diff < 0 ? (-diff * 100).toFixed(1) + ' cts menos que la media' : '+' + (diff * 100).toFixed(1) + ' cts sobre la media'}</div></div>
+      <a href="${gm}" target="_blank" rel="noopener">Ir ↗</a></div>`;
+  }).join('');
+  const save = list.length ? (avg - list[0].p) * liters : 0;
+  box.innerHTML = `<h3>⛽ Gasolineras más baratas · ${fuelName()}</h3>
+    <div class="tabs"><button type="button" data-t="origin" class="${stationTab === 'origin' ? 'on' : ''}">Cerca del origen (10 km)</button>
+    <button type="button" data-t="route" class="${stationTab === 'route' ? 'on' : ''}">En la ruta</button></div>
+    ${list.length ? (save > 0 ? `<div class="small">Llenando los ${liters.toFixed(0)} L del viaje en la primera, ahorras unos <b>${fmtEur(save)}</b> frente a la media de España.</div>` : '') + rows
+      : '<div class="small">No hay gasolineras con ese combustible en la zona.</div>'}`;
+  box.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { stationTab = b.dataset.t; renderStations(); });
+}
+
+loadStations().then(() => {
+  renderSuggest();
+  // Si el usuario no tiene precios guardados, usa los de hoy directamente
+  let hasSaved = false; try { hasSaved = !!JSON.parse(localStorage.getItem('gasolina-amigos') || '{}').pmid; } catch (e) {}
+  if (!hasSaved) applySuggestion(nationalStats());
+  renderStations();
+}).catch(() => { $('suggest').textContent = 'No se pudieron cargar los precios oficiales de hoy. Pon los precios a mano.'; });
+
+$('fuel').addEventListener('change', () => {
+  if (!stations) return;
+  renderSuggest(); applySuggestion(nationalStats()); renderStations();
+});
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('err').textContent = '';
+  $('go').disabled = true; $('go').textContent = 'Calculando…';
+  try {
+    const a = await geocode($('from').value.trim());
+    const b = await geocode($('to').value.trim());
+    const [toll, free] = await Promise.all([route(a, b, 1), route(a, b, 0)]);
+    state = { a, b, toll, free };
+    overrides.toll = overrides.free = null;
+    drawMap();
+    render();
+  } catch (err) {
+    $('err').textContent = err.message || 'Algo ha fallado. Inténtalo de nuevo.';
+  } finally {
+    $('go').disabled = false; $('go').textContent = 'Calcular';
+  }
+});
+
+$('swap').addEventListener('click', () => { const t = $('from').value; $('from').value = $('to').value; $('to').value = t; });
+['cons', 'people', 'pmin', 'pmid', 'pmax', 'tollrate', 'timeval', 'roundtrip'].forEach(id => $(id).addEventListener('input', render));
+</script>
+</body>
+</html>

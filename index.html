@@ -91,6 +91,14 @@ button:disabled{opacity:.6;cursor:wait}
 .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .note{font-size:.82rem;margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--warnbg)}
 .note.eco{background:var(--okbg)}
+details.adv{margin-top:16px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--bg)}
+details.adv summary{cursor:pointer;font-weight:600}
+details.adv h3{font-size:.92rem;margin:14px 0 4px}
+.stop-row,.car-row{display:grid;grid-template-columns:1fr 32px;gap:6px;margin-top:6px;align-items:start}
+.car-row{grid-template-columns:1fr 64px 32px}
+.stop-row>button,.car-row>button{width:auto;margin:0;height:38px;padding:0;background:transparent;color:var(--muted);border:1px solid var(--border);font-size:1rem}
+.cars-list .kv{font-size:.88rem}
+.split{display:flex;gap:16px;flex-wrap:wrap}
 .ac{position:relative}
 .ac ul{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:1000;max-height:280px;overflow:auto}
 .ac li{padding:7px 9px;border-radius:7px;cursor:pointer;font-size:.9rem;line-height:1.3}
@@ -189,6 +197,30 @@ footer a{color:var(--accent-2)}
       </select>
       <div class="hint">Te enseño todas y marco esta. Puedes cambiar de ruta tocando otra.</div>
 
+      <details class="adv" id="adv">
+        <summary>⚙️ Modo avanzado</summary>
+        <h3>📍 Paradas por el camino</h3>
+        <div class="hint">Recoger a alguien, comer… La ruta pasa por ellas en orden.</div>
+        <div id="stops"></div>
+        <button type="button" class="add-btn" id="addStop">＋ Añadir parada</button>
+
+        <h3>🚗 Coches que salen de sitios distintos</h3>
+        <label class="check"><input type="checkbox" id="multi"> Cada coche sale de un sitio</label>
+        <div id="multiBox" hidden>
+          <div class="hint">El coche 1 sale del origen de arriba. Todos van al mismo destino y el gasto se suma entre todos.</div>
+          <div class="car-row" style="grid-template-columns:1fr 64px 32px"><div class="small" style="align-self:center">Coche 1 · sale del <b>origen</b></div><input id="mainPeople" type="number" min="1" step="1" value="4" aria-label="Personas en el coche 1"><span></span></div>
+          <div id="carsList"></div>
+          <button type="button" class="add-btn" id="addCar">＋ Añadir coche</button>
+        </div>
+
+        <h3>🧑‍✈️ El conductor</h3>
+        <select id="driverMode" aria-label="Qué paga el conductor">
+          <option value="1">Paga igual que los demás</option>
+          <option value="0.5">Paga la mitad</option>
+          <option value="0">No paga (invitan los pasajeros)</option>
+        </select>
+      </details>
+
       <button type="submit" id="go">Calcular</button>
       <div class="err" id="err"></div>
     </form>
@@ -208,7 +240,7 @@ footer a{color:var(--accent-2)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ['fuel','car','from','to','cons','people','seats','pmin','pmid','pmax','routePref'];
+const FIELDS = ['fuel','car','from','to','cons','people','seats','pmin','pmid','pmax','routePref','driverMode'];
 
 // ---- Guardar/cargar preferencias ----
 try {
@@ -287,11 +319,12 @@ async function searchFull(q) {
     return { main: parts[0], sub: parts.slice(1, 5).join(', '), lat: +x.lat, lon: +x.lon, name: x.display_name };
   });
 }
-function setupAutocomplete(id) {
-  const input = $(id), box = input.parentElement, ul = box.querySelector('ul'), picked = box.querySelector('.picked');
+function setupAutocomplete(id) { return attachAC($(id), it => { places[id] = it; }); }
+function attachAC(input, setPlace) {
+  const box = input.parentElement, ul = box.querySelector('ul'), picked = box.querySelector('.picked');
   let items = [], active = -1, timer, ctrl;
   const close = () => { ul.hidden = true; active = -1; };
-  const pick = it => { places[id] = it; input.value = it.main; picked.textContent = '✓ ' + it.name; close(); };
+  const pick = it => { setPlace(it); input.value = it.main; picked.textContent = '✓ ' + it.name; close(); };
   const draw = () => {
     const q = input.value.trim().replace(/</g, '&lt;');
     ul.innerHTML = items.map((it, i) => `<li data-i="${i}" class="${i === active ? 'on' : ''}">${it.main}<small>${it.sub}</small></li>`).join('')
@@ -306,7 +339,7 @@ function setupAutocomplete(id) {
     draw();
   };
   input.addEventListener('input', () => {
-    places[id] = null; picked.textContent = '';
+    setPlace(null); picked.textContent = '';
     clearTimeout(timer); const q = input.value.trim();
     if (q.length < 3) { items = []; close(); return; }
     timer = setTimeout(async () => {
@@ -327,9 +360,52 @@ function setupAutocomplete(id) {
     li.dataset.i === 'full' ? full() : pick(items[+li.dataset.i]);
   });
   input.addEventListener('blur', () => setTimeout(close, 150));
-  return { pick, clear: () => { places[id] = null; picked.textContent = ''; } };
+  return { pick, clear: () => { setPlace(null); picked.textContent = ''; } };
 }
 const ac = { from: setupAutocomplete('from'), to: setupAutocomplete('to') };
+
+// ---- Modo avanzado: paradas y coches desde varios sitios ----
+const esc = t => String(t || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+let stops = [];      // [{ text, place }]
+let extraCars = [];  // [{ text, place, people, route }]
+function drawStops() {
+  $('stops').innerHTML = stops.map((x, i) => `<div class="stop-row"><div class="ac"><input data-i="${i}" placeholder="Parada ${i + 1}" value="${esc(x.text)}"><ul hidden></ul><div class="picked">${x.place ? '✓ ' + esc(x.place.name) : ''}</div></div><button type="button" data-del="${i}" aria-label="Quitar parada">×</button></div>`).join('');
+  $('stops').querySelectorAll('input').forEach(inp => {
+    const x = stops[+inp.dataset.i];
+    attachAC(inp, it => { x.place = it; });
+    inp.addEventListener('input', () => { x.text = inp.value; });
+  });
+}
+$('stops').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { stops.splice(i, 1); drawStops(); } });
+$('addStop').onclick = () => { stops.push({ text: '', place: null }); drawStops(); $('stops').querySelector('.stop-row:last-child input').focus(); };
+
+function drawCars() {
+  $('carsList').innerHTML = extraCars.map((x, i) => `<div class="car-row"><div class="ac"><input data-i="${i}" placeholder="Coche ${i + 2}: sale de…" value="${esc(x.text)}"><ul hidden></ul><div class="picked">${x.place ? '✓ ' + esc(x.place.name) : ''}</div></div><input data-p="${i}" type="number" min="1" step="1" value="${x.people}" aria-label="Personas"><button type="button" data-del="${i}" aria-label="Quitar coche">×</button></div>`).join('');
+  $('carsList').querySelectorAll('input[data-i]').forEach(inp => {
+    const x = extraCars[+inp.dataset.i];
+    attachAC(inp, it => { x.place = it; x.route = null; });
+    inp.addEventListener('input', () => { x.text = inp.value; });
+  });
+  $('carsList').querySelectorAll('input[data-p]').forEach(inp => inp.addEventListener('input', () => {
+    extraCars[+inp.dataset.p].people = Math.max(1, parseInt(inp.value) || 1); syncPeople(); rebuild();
+  }));
+  syncPeople();
+}
+$('carsList').addEventListener('click', e => { const i = e.target.dataset.del; if (i != null) { extraCars.splice(i, 1); drawCars(); rebuild(); } });
+$('addCar').onclick = () => { extraCars.push({ text: '', place: null, people: 4, route: null }); drawCars(); $('carsList').querySelector('.car-row:last-child input').focus(); };
+const isMulti = () => $('multi').checked;
+function syncPeople() {
+  const m = isMulti();
+  $('multiBox').hidden = !m;
+  $('people').disabled = m; $('seats').disabled = m;
+  if (m) $('people').value = Math.max(1, parseInt($('mainPeople').value) || 1) + extraCars.reduce((s, c) => s + c.people, 0);
+}
+$('multi').addEventListener('change', () => {
+  if (isMulti() && !extraCars.length) { $('mainPeople').value = $('people').value; extraCars.push({ text: '', place: null, people: 4, route: null }); drawCars(); }
+  syncPeople(); rebuild();
+});
+$('mainPeople').addEventListener('input', () => { syncPeople(); rebuild(); });
+
 
 $('locate').addEventListener('click', () => {
   if (!navigator.geolocation) return;
@@ -359,10 +435,10 @@ async function geocode(q) {
 // Pide una ruta a Valhalla. opts: { tolls: bool, highways: bool, shortest: bool, alternates: n }
 async function route(a, b, opts) {
   const body = {
-    locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }],
+    locations: [a, ...(opts.via || []), b].map(p => ({ lat: p.lat, lon: p.lon })),
     costing: 'auto',
     costing_options: { auto: { use_tolls: opts.tolls ? 1 : 0, use_highways: opts.highways === false ? 0 : 1, shortest: !!opts.shortest } },
-    alternates: opts.alternates || 0,
+    alternates: opts.via?.length ? 0 : (opts.alternates || 0),
     elevation_interval: 200,
     units: 'km', language: 'es-ES',
     directions_options: { units: 'km' }
@@ -375,16 +451,21 @@ async function route(a, b, opts) {
   return [parseTrip(d.trip), ...(d.alternates || []).map(x => parseTrip(x.trip))];
 }
 // Carreteras principales de una ruta (las de más km), para distinguir alternativas
-function mainRoads(leg) {
+function mainRoads(maneuvers) {
   const km = {};
-  for (const m of leg.maneuvers) {
+  for (const m of maneuvers) {
     const ref = (m.street_names || []).find(n => /^[A-Z]{1,3}-\d+/.test(n));
     if (ref) km[ref] = (km[ref] || 0) + m.length;
   }
   return Object.entries(km).sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => x[0]);
 }
 function parseTrip(trip) {
-  const leg = trip.legs[0];
+  // Une todos los tramos (hay varios si hay paradas)
+  const leg = {
+    maneuvers: trip.legs.flatMap(l => l.maneuvers),
+    elevation: trip.legs.flatMap(l => l.elevation || []),
+    shape: trip.legs.flatMap(l => decodePolyline(l.shape))
+  };
   // Ferris (maniobra tipo 28): no gastan gasolina; el billete va en "Otros gastos"
   const ferries = leg.maneuvers.filter(m => m.type === 28).map(m => ({ name: (m.street_names || ['Ferry'])[0], km: m.length }));
   // Tramos por velocidad media (para estimar el consumo) y desnivel acumulado
@@ -401,7 +482,7 @@ function parseTrip(trip) {
     km: trip.summary.length, sec: trip.summary.time,
     ferries, ferryKm: ferries.reduce((s, f) => s + f.km, 0),
     hasToll: !!trip.summary.has_toll, hasHighway: !!trip.summary.has_highway,
-    segs, up, down, roads: mainRoads(leg), shape: decodePolyline(leg.shape)
+    segs, up, down, roads: mainRoads(leg.maneuvers), shape: leg.shape
   };
 }
 
@@ -453,22 +534,40 @@ $('extras').addEventListener('click', e => { const i = e.target.dataset.del; if 
 $('addExtra').addEventListener('click', () => { extras.push({ n: '', v: 0 }); drawExtras(); $('extras').querySelector('.extra-row:last-child input').focus(); });
 const extrasTotal = () => extras.reduce((s, x) => s + (x.v || 0), 0);
 
+function totalPeople() { return Math.max(1, Math.round(num('people'))); }
+// Reparto: el conductor paga w (1 = igual, 0,5 = mitad, 0 = nada); los pasajeros, 1 parte cada uno
+function split(total) {
+  const w = parseFloat($('driverMode').value), people = totalPeople(), cars = Math.min(carCount(), people);
+  const units = people - cars + cars * w, pass = units > 0 ? total / units : total / people;
+  return { w, pass, drv: pass * w };
+}
+const perLabel = (total, short) => {
+  const s = split(total);
+  if (s.w === 1) return `${fmtEur(s.pass)}${short ? '<span class="small">/pers.</span>' : ''}`;
+  return short ? `${fmtEur(s.pass)}<span class="small">/pasajero</span>` : `${fmtEur(s.pass)} pasajero · ${fmtEur(s.drv)} conductor`;
+};
 function carCount() {
+  if (isMulti()) return 1 + extraCars.length;
   const people = Math.max(1, Math.round(num('people'))), seats = Math.max(1, Math.round(num('seats')) || 5);
   return Math.ceil(people / seats);
 }
 function updateCarsInfo() {
   const n = carCount(), people = Math.max(1, Math.round(num('people')));
-  $('carsInfo').innerHTML = n === 1 ? '🚗 1 coche' : `${'🚗'.repeat(Math.min(n, 6))} <b>${n} coches</b> (${Math.ceil(people / n)} por coche)`;
+  const detail = isMulti() ? [parseInt($('mainPeople').value) || 1, ...extraCars.map(c => c.people)].join(' + ') : `${Math.ceil(people / n)} por coche`;
+  $('carsInfo').innerHTML = n === 1 ? '🚗 1 coche' : `${'🚗'.repeat(Math.min(n, 6))} <b>${n} coches</b> (${detail})`;
 }
 function costs(r) {
   const rt = $('roundtrip').checked, mult = rt ? 2 : 1, cars = carCount();
   const km = r.km * mult, sec = r.sec * mult;
-  const litersCar = routeLiters(r) + (rt ? routeLiters(r, true) : 0), liters = litersCar * cars;
+  const both = x => routeLiters(x) + (rt ? routeLiters(x, true) : 0);
+  const litersCar = both(r);
+  const carsDetail = isMulti() ? [{ name: places.from?.main || $('from').value, people: parseInt($('mainPeople').value) || 1, km: r.km * mult, liters: litersCar },
+    ...extraCars.map(c => ({ name: c.place?.main || c.text || '¿?', people: c.people, km: c.route ? c.route.km * mult : 0, liters: c.route ? both(c.route) : 0, missing: !c.route }))] : null;
+  const liters = carsDetail ? carsDetail.reduce((s, c) => s + c.liters, 0) : litersCar * cars;
   const fuel = { min: liters * num('pmin'), mid: liters * num('pmid'), max: liters * num('pmax') };
   const extra = extrasTotal();
   const total = { min: fuel.min + extra, mid: fuel.mid + extra, max: fuel.max + extra };
-  return { km, sec, liters, litersCar, fuel, total, mult, cars, extra, per100: litersCar / ((r.km - r.ferryKm) * mult) * 100 };
+  return { km, sec, liters, litersCar, fuel, total, mult, cars, extra, carsDetail, per100: litersCar / ((r.km - r.ferryKm) * mult) * 100 };
 }
 
 // ---- Opciones de ruta ----
@@ -526,7 +625,7 @@ function render() {
       <div class="opt-t">${optLabel(o)}</div>
       <div class="opt-n"><b>${fmtTime(oc.sec)}</b>${dt > 0 ? ` <span class="small">+${dt} min</span>` : ''}</div>
       <div class="small">${fmtKm(oc.km)} · ${oc.liters.toFixed(1)} L${dl > 0.05 ? ` (+${dl.toFixed(1)})` : ''}</div>
-      <div class="opt-p">${fmtEur(oc.total.mid / people)}<span class="small">/pers.</span></div>
+      <div class="opt-p">${perLabel(oc.total.mid, true)}</div>
       <div class="small">${o.r.roads.join(' · ')}</div>
       ${o.r.hasToll ? '<div class="tag">Tiene peajes</div>' : ''}
     </button>`;
@@ -541,13 +640,18 @@ function render() {
       <div class="small">${c.mult === 2 ? 'Ida y vuelta' : 'Solo ida'}${c.cars > 1 ? ` · <b>${c.cars} coches</b> (total de todos)` : ''}</div>
       <div class="detail-grid">
         <div><div class="big">${fmtEur(c.total.mid)}</div><div class="small">Total · ${fmtEur(c.total.min)} – ${fmtEur(c.total.max)}</div></div>
-        <div><div class="big" style="color:var(--accent)">${fmtEur(c.total.mid / people)}</div><div class="small">Cada uno (${people}) · ${fmtEur(c.total.min / people)} – ${fmtEur(c.total.max / people)}</div></div>
+        <div>${(() => { const sp = split(c.total.mid), lo = split(c.total.min), hi = split(c.total.max);
+          return sp.w === 1
+            ? `<div class="big" style="color:var(--accent)">${fmtEur(sp.pass)}</div><div class="small">Cada uno (${people}) · ${fmtEur(lo.pass)} – ${fmtEur(hi.pass)}</div>`
+            : `<div class="big" style="color:var(--accent)">${fmtEur(sp.pass)}</div><div class="small">Cada pasajero · ${fmtEur(lo.pass)} – ${fmtEur(hi.pass)}</div><div style="margin-top:4px"><b>${fmtEur(sp.drv)}</b> <span class="small">cada conductor${sp.w === 0 ? ' (no paga)' : ' (la mitad)'}</span></div>`; })()}</div>
       </div>
       <hr>
-      ${c.cars > 1 ? `<div class="kv"><span>Por coche</span><span>${fmtEur(c.total.mid / c.cars)}</span></div>` : ''}
-      <div class="kv"><span>Distancia</span><span>${fmtKm(c.km)}</span></div>
-      <div class="kv"><span>Tiempo</span><span>${fmtTime(c.sec)}</span></div>
-      <div class="kv"><span>Combustible</span><span>${c.liters.toFixed(1)} L${c.cars > 1 ? ` (${c.litersCar.toFixed(1)} L/coche)` : ''} · ${fmtEur(c.fuel.mid)}</span></div>
+      ${c.carsDetail ? `<div class="cars-list">${c.carsDetail.map((x, i) => `<div class="kv"><span>🚗 Coche ${i + 1} · ${esc(x.name)} (${x.people} pers.)</span><span>${x.missing ? 'sin ruta' : `${fmtKm(x.km)} · ${x.liters.toFixed(1)} L · ${fmtEur(x.liters * num('pmid'))}`}</span></div>`).join('')}</div><hr>`
+        : c.cars > 1 ? `<div class="kv"><span>Por coche</span><span>${fmtEur(c.total.mid / c.cars)}</span></div>` : ''}
+      ${state.via.length ? `<div class="kv"><span>Paradas</span><span>${state.via.map(v => esc(v.main)).join(' → ')}</span></div>` : ''}
+      <div class="kv"><span>Distancia${c.carsDetail ? ' (coche 1)' : ''}</span><span>${fmtKm(c.km)}</span></div>
+      <div class="kv"><span>Tiempo${c.carsDetail ? ' (coche 1)' : ''}</span><span>${fmtTime(c.sec)}</span></div>
+      <div class="kv"><span>Combustible</span><span>${c.liters.toFixed(1)} L${c.cars > 1 && !c.carsDetail ? ` (${c.litersCar.toFixed(1)} L/coche)` : ''} · ${fmtEur(c.fuel.mid)}</span></div>
       <div class="kv"><span>Consumo estimado en esta ruta</span><span>${c.per100.toFixed(1)} L/100 km</span></div>
       <div class="kv"><span>Desnivel (subida)</span><span>${Math.round(r.up).toLocaleString('es-ES')} m</span></div>
       ${c.extra > 0 ? `<div class="kv"><span>Otros gastos</span><span>${fmtEur(c.extra)}</span></div>` : ''}
@@ -610,10 +714,17 @@ function drawRoutes() {
   const pl = L.polyline(sel.r.shape, { color: optColor(sel), weight: 7, opacity: .95 }).addTo(layers).bindTooltip(optLabel(sel));
   L.marker([state.a.lat, state.a.lon]).addTo(layers).bindTooltip('Origen');
   L.marker([state.b.lat, state.b.lon]).addTo(layers).bindTooltip('Destino');
+  state.via.forEach((v, i) => L.circleMarker([v.lat, v.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#e8590c', fillOpacity: 1 }).addTo(layers).bindTooltip(`Parada ${i + 1}: ${v.main}`));
+  if (isMulti()) extraCars.forEach((c, i) => {
+    if (!c.route) return;
+    L.polyline(c.route.shape, { color: '#343a40', weight: 4, opacity: .75, dashArray: '4 6' }).addTo(layers).bindTooltip(`Coche ${i + 2} desde ${c.place?.main || c.text}`);
+    L.marker([c.place.lat, c.place.lon]).addTo(layers).bindTooltip(`Coche ${i + 2}`);
+  });
   // Encuadra solo cuando cambia el viaje, no al cambiar de ruta
-  const key = state.a.lat + ',' + state.b.lat;
+  const key = state.a.lat + ',' + state.b.lat + ',' + state.via.length + ',' + (isMulti() ? extraCars.filter(c => c.route).length : 0);
   if (lastFit !== key) {
     const bounds = pl.getBounds(); state.options.forEach(o => bounds.extend(L.polyline(o.r.shape).getBounds()));
+    if (isMulti()) extraCars.forEach(c => { if (c.route) bounds.extend(L.polyline(c.route.shape).getBounds()); });
     map.fitBounds(bounds, { padding: [24, 24] }); lastFit = key;
   }
 }
@@ -755,6 +866,7 @@ function rebuild() {
 }
 $('car').addEventListener('change', () => { applyCar(); rebuild(); });
 $('routePref').addEventListener('change', () => { if (state) { state.sel = pickDefault(); render(); } });
+$('driverMode').addEventListener('change', render);
 $('cons').addEventListener('input', () => { $('car').value = 'custom'; });
 ['loaded', 'aircon'].forEach(id => $(id).addEventListener('change', rebuild));
 $('fuel').addEventListener('change', () => {
@@ -765,7 +877,9 @@ $('fuel').addEventListener('change', () => {
 
 // ---- Compartir el viaje (todo va en el enlace) ----
 let lastSummary = '', sharedNote = false, pendingRoute = null;
-const SHARE_FIELDS = ['fuel', 'car', 'cons', 'people', 'seats', 'pmin', 'pmid', 'pmax', 'routePref'];
+const SHARE_FIELDS = ['fuel', 'car', 'cons', 'people', 'seats', 'pmin', 'pmid', 'pmax', 'routePref', 'driverMode'];
+const encPlace = p => `${(p.main || p.name || '').replace(/[|~]/g, ' ')}~${p.lat.toFixed(5)},${p.lon.toFixed(5)}`;
+const decPlace = t => { const [n, ll] = t.split('~'); const [lat, lon] = (ll || '').split(',').map(Number); return isNaN(lat) || isNaN(lon) ? null : { main: n, sub: '', name: n, lat, lon }; };
 function shareUrl() {
   if (!state) return location.href.split('#')[0];
   const q = new URLSearchParams();
@@ -778,6 +892,8 @@ function shareUrl() {
   if (ex) q.set('x', ex);
   SHARE_FIELDS.forEach(f => q.set(f, $(f).value));
   q.set('r', state.options[state.sel].keys[0]);
+  if (state.via.length) q.set('s', state.via.map(encPlace).join('|'));
+  if (isMulti()) { q.set('mp', $('mainPeople').value); q.set('c', extraCars.filter(c => c.place).map(c => encPlace(c.place) + '~' + c.people).join('|')); }
   return location.href.split('#')[0] + '#' + q.toString();
 }
 function updateUrl() { try { history.replaceState(null, '', shareUrl()); } catch (e) {} }
@@ -787,10 +903,13 @@ function buildSummary(c, o, people) {
     `🚗 ${from} → ${to}${c.mult === 2 ? ' (ida y vuelta)' : ''}`,
     `🗺️ Ruta: ${optLabel(o)}${o.r.hasToll ? ' (con peajes)' : ''}`,
     `📍 ${fmtKm(c.km)} · ⏱️ ${fmtTime(c.sec)} · ⛽ ${c.liters.toFixed(1)} L`,
+    ...(state.via.length ? [`📍 Paradas: ${state.via.map(v => v.main).join(' → ')}`] : []),
     `👥 ${people} personas${c.cars > 1 ? `, ${c.cars} coches` : ''}`,
+    ...(c.carsDetail ? c.carsDetail.map((x, i) => `   🚗 ${i + 1}: desde ${x.name} (${x.people}) · ${x.liters.toFixed(1)} L`) : []),
     `⛽ Gasolina: ${fmtEur(c.fuel.mid)}${c.extra > 0 ? ` · 🅿️ Otros: ${fmtEur(c.extra)}` : ''}`,
     `💶 Total: ${fmtEur(c.total.mid)} (${fmtEur(c.total.min)} – ${fmtEur(c.total.max)})`,
-    `👉 Cada uno: *${fmtEur(c.total.mid / people)}*`,
+    ...(() => { const sp = split(c.total.mid); return sp.w === 1 ? [`👉 Cada uno: *${fmtEur(sp.pass)}*`]
+      : [`👉 Cada pasajero: *${fmtEur(sp.pass)}*`, `🧑‍✈️ Cada conductor: ${sp.w === 0 ? 'no paga' : '*' + fmtEur(sp.drv) + '*'}`]; })(),
     '', `Detalles: ${shareUrl()}`
   ];
   return lines.join('\n');
@@ -824,6 +943,13 @@ function loadFromUrl() {
   if (q.get('x')) { extras = q.get('x').split('|').map(p => { const [n, v] = p.split('~'); return { n, v: parseFloat(v) || 0 }; }); drawExtras(); }
   ac.from.pick(o); ac.to.pick(d);
   pendingRoute = q.get('r');
+  if (q.get('s')) { stops = q.get('s').split('|').map(decPlace).filter(Boolean).map(p => ({ text: p.main, place: p })); drawStops(); }
+  if (q.has('c')) {
+    $('multi').checked = true; $('mainPeople').value = q.get('mp') || 4;
+    extraCars = q.get('c').split('|').filter(Boolean).map(t => { const parts = t.split('~'); const pl = decPlace(parts[0] + '~' + parts[1]); return pl && { text: pl.main, place: pl, people: parseInt(parts[2]) || 1, route: null }; }).filter(Boolean);
+    drawCars();
+  }
+  if (stops.length || q.has('c') || q.get('driverMode') && q.get('driverMode') !== '1') $('adv').open = true;
   sharedNote = true;
   return true;
 }
@@ -837,14 +963,32 @@ $('form').addEventListener('submit', async e => {
   try {
     const a = places.from || await geocode($('from').value.trim());
     const b = places.to || await geocode($('to').value.trim());
+    const via = [];
+    for (const st of stops) {
+      if (!st.text.trim() && !st.place) continue;
+      const pl = st.place || await geocode(st.text.trim());
+      via.push({ ...pl, main: pl.main || st.text.trim() });
+    }
     const soft = p => p.catch(() => null);
     const [fast, free, slow, short] = await Promise.all([
-      route(a, b, { tolls: true, alternates: 2 }),
-      soft(route(a, b, { tolls: false, alternates: 1 })),
-      soft(route(a, b, { tolls: false, highways: false })),
-      soft(route(a, b, { tolls: true, shortest: true }))
+      route(a, b, { tolls: true, alternates: 2, via }),
+      soft(route(a, b, { tolls: false, alternates: 1, via })),
+      soft(route(a, b, { tolls: false, highways: false, via })),
+      soft(route(a, b, { tolls: true, shortest: true, via }))
     ]);
-    state = { a, b, res: { fast, free, slow, short } };
+    // Coches que salen de otros sitios: van directos al destino con la ruta preferida
+    if (isMulti()) {
+      const pref = $('routePref').value;
+      await Promise.all(extraCars.map(async c => {
+        c.route = null;
+        if (!c.place && !c.text.trim()) return;
+        try {
+          if (!c.place) { const g = await geocode(c.text.trim()); c.place = { ...g, main: c.text.trim() }; }
+          c.route = (await route(c.place, b, { tolls: pref !== 'free', highways: pref !== 'slow' }))[0];
+        } catch (err) {}
+      }));
+    }
+    state = { a, b, via, res: { fast, free, slow, short } };
     state.options = buildOptions(state.res);
     if (pendingRoute) { const i = state.options.findIndex(o => o.keys.includes(pendingRoute)); state.sel = i >= 0 ? i : pickDefault(); pendingRoute = null; }
     else state.sel = pickDefault();

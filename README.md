@@ -5,12 +5,10 @@ Calculadora de gastos de viaje en coche para ir con amigos:
 - Origen y destino con **autocompletado** mientras escribes (y búsqueda a fondo si no sale), o 📍 tu ubicación actual → km y tiempo de la ruta en coche.
 - **Varios coches**: si sois más que las plazas por coche (5 por defecto), calcula cuántos coches hacen falta y suma gasolina y peajes de todos.
 - **Tipo de coche** (pequeño, compacto, SUV, furgoneta, híbrido…) para no tener que saber el consumo, con ajustes por coche cargado y aire acondicionado.
-- **Otros gastos** (parking, ferry…) que se suman y se reparten entre todos. Los ferris se detectan y no cuentan como peaje ni gasolina.
-- **Todas las rutas**: alternativas, sin peajes y sin autovías, con km, tiempo, peajes y coste de cada una.
+- **Otros gastos** (parking, peajes, ferry…) que se suman y se reparten entre todos. Los ferris se detectan y no cuentan como gasolina.
 - **Elegir puntos en el mapa** con un clic.
 - **Compartir el viaje**: enlace con todos los datos (se recalcula al abrirlo), botón de WhatsApp y resumen para copiar.
-- Compara **ruta con peajes** vs **sin peajes** y te dice si compensa pagar según lo que valga tu tiempo (€/h).
-- Peajes con las **tarifas 2026 de cada autopista** (AP-6, AP-9, AP-7, C-32, C-16, radiales…), prorrateadas por los km que haces; AP-68 gratis desde el 11/11/2026 salvo el tramo vasco. Puedes meter el precio exacto si lo sabes.
+- Varias rutas como en Google Maps: **⚡ más rápida**, **🍃 la que menos consume** (estimada por la velocidad de cada tramo y las cuestas), **🚫 sin peajes**, **🛣️ sin autovías** y alternativas. Los peajes no se calculan: si quieres sumarlos, van en «Otros gastos».
 - Consumo, precio del combustible con **rango mínimo / actual / máximo**, ida y vuelta y **precio por persona**.
 - **Precio medio de hoy en España** (gasolina 95, 98 o diésel) con datos oficiales del Ministerio, para rellenar los precios mínimo/medio/máximo automáticamente.
 - **Gasolineras más baratas** cerca del origen o a lo largo de la ruta, en el mapa y con enlace para ir.

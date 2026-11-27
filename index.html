@@ -64,7 +64,6 @@ button:disabled{opacity:.6;cursor:wait}
 .verdict strong{display:block;font-size:1.05rem;margin-bottom:2px}
 .err{color:#e03131;margin-top:10px;font-size:.9rem}
 .empty{color:var(--muted);text-align:center;padding:30px 10px}
-.toll-override{margin-top:8px}
 .share{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
 .share button,.share a{width:auto;margin:0;padding:9px 14px;border-radius:10px;font:600 .9rem system-ui,sans-serif;cursor:pointer;text-decoration:none;border:1px solid var(--border);background:var(--card);color:var(--text)}
 .share .wa{background:#25d366;color:#fff;border-color:#25d366}
@@ -82,6 +81,16 @@ button:disabled{opacity:.6;cursor:wait}
 .alts .tbl{overflow-x:auto}
 .map-pop button{display:block;width:100%;margin:4px 0 0;padding:6px 10px;font-size:.85rem}
 .map-pop .b2{background:var(--accent-2)}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.opt{width:auto;margin:0;text-align:left;padding:10px 12px;border-radius:12px;border:2px solid var(--border);background:var(--card);color:var(--text);font:inherit;cursor:pointer;border-left:6px solid var(--c)}
+.opt.on{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 20%,transparent)}
+.opt-t{font-weight:600;font-size:.85rem;margin-bottom:4px}
+.opt-n{font-size:1.05rem}
+.opt-p{font-weight:700;font-size:1.1rem;margin-top:4px}
+.opt .tag{display:inline-block;margin-top:4px;font-size:.7rem;padding:1px 7px;border-radius:99px;background:var(--warnbg);color:var(--text)}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{font-size:.82rem;margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--warnbg)}
+.note.eco{background:var(--okbg)}
 .ac{position:relative}
 .ac ul{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:1000;max-height:280px;overflow:auto}
 .ac li{padding:7px 9px;border-radius:7px;cursor:pointer;font-size:.9rem;line-height:1.3}
@@ -91,7 +100,6 @@ button:disabled{opacity:.6;cursor:wait}
 .lbl{display:flex;justify-content:space-between;align-items:end}
 .lbl button{width:auto;margin:0 0 4px;padding:2px 8px;font-size:.78rem;background:transparent;color:var(--accent-2);border:1px solid var(--border)}
 .cars{font-size:.85rem;margin-top:6px;color:var(--muted)}
-.toll-override input{padding:6px 9px;font-size:.88rem}
 .suggest{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--border);font-size:.85rem}
 .suggest button{width:auto;margin:8px 0 0;padding:6px 12px;font-size:.85rem;background:var(--accent-2)}
 .stations{margin-top:16px}
@@ -114,7 +122,7 @@ footer a{color:var(--accent-2)}
 <div class="wrap">
   <header>
     <h1>⛽ Gasolina entre Amigos</h1>
-    <p>Pon origen y destino: te calculo kilómetros, peajes, gasolina y cuánto paga cada uno. Y si los peajes no compensan, te lo digo.</p>
+    <p>Pon origen y destino: te calculo kilómetros, gasolina y cuánto paga cada uno. Elige la ruta más rápida, sin peajes, sin autovías o la que menos consume.</p>
   </header>
 
   <div class="grid">
@@ -167,18 +175,19 @@ footer a{color:var(--accent-2)}
 
       <hr>
       <h2>Otros gastos</h2>
-      <div class="hint">Parking, ferry, gastos del alquiler… (total del grupo, se reparte entre todos)</div>
+      <div class="hint">Parking, peajes, ferry… (total del grupo, se reparte entre todos)</div>
       <div id="extras"></div>
       <button type="button" class="add-btn" id="addExtra">＋ Añadir gasto</button>
 
       <hr>
-      <h2>Peajes</h2>
-      <div class="row">
-        <div><label for="tollrate">Vía de pago sin tarifa (€/km)</label><input id="tollrate" type="number" step="0.01" min="0" value="0.13"></div>
-        <div><label for="timeval">Tu tiempo vale (€/h)</label><input id="timeval" type="number" step="1" min="0" value="20"></div>
-      </div>
-      <div class="hint">Los peajes se calculan con las tarifas 2026 de cada autopista (turismo). El €/km solo se usa si la ruta pasa por una vía de pago que no está en la tabla.</div>
-      <div class="hint">Si pagar el peaje te cuesta más de lo que vale el tiempo que ahorras, te recomiendo evitarlo. Ej: 20 € para ahorrar 10 min = 120 €/h → no compensa.</div>
+      <h2>Ruta preferida</h2>
+      <select id="routePref" aria-label="Ruta preferida">
+        <option value="fast">⚡ La más rápida</option>
+        <option value="eco">🍃 La que menos consume</option>
+        <option value="free">🚫 Sin peajes</option>
+        <option value="slow">🛣️ Sin autovías</option>
+      </select>
+      <div class="hint">Te enseño todas y marco esta. Puedes cambiar de ruta tocando otra.</div>
 
       <button type="submit" id="go">Calcular</button>
       <div class="err" id="err"></div>
@@ -192,15 +201,14 @@ footer a{color:var(--accent-2)}
 
   <footer>
     Rutas: <a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noopener">Valhalla</a> (servidor de FOSSGIS) · Búsqueda: <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Precios: <a href="https://geoportalgasolineras.es/" target="_blank" rel="noopener">Ministerio para la Transición Ecológica</a>.
-    Peajes: tarifas 2026 para turismos de cada autopista (Informe AEA 2026, Ministerio de Transportes, DOGC y diputaciones forales), prorrateadas por los km que recorres; no incluye descuentos por telepeaje ni tarifas nocturnas. Si sabes el precio exacto, escríbelo en la tarjeta de la ruta.
+    El consumo por ruta es una estimación según la velocidad de cada tramo y las cuestas. Los peajes no se calculan: si quieres sumarlos, ponlos en «Otros gastos».
   </footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const FIELDS = ['fuel','car','from','to','cons','people','seats','pmin','pmid','pmax','tollrate','timeval'];
-const COLORS = { toll: '#e8590c', free: '#1971c2' };
+const FIELDS = ['fuel','car','from','to','cons','people','seats','pmin','pmid','pmax','routePref'];
 
 // ---- Guardar/cargar preferencias ----
 try {
@@ -347,57 +355,15 @@ async function geocode(q) {
   return { lat: +d[0].lat, lon: +d[0].lon, name: d[0].display_name };
 }
 
-// ---- Tarifas de peaje 2026 (turismos) ----
-// €/km = precio del recorrido completo / km. Fuentes: Informe de peajes AEA 2026, Ministerio de Transportes,
-// DOGC (Cataluña) y diputaciones forales (AP-68 vasca desde el 11/11/2026).
-// Algunas vías tienen tarifa de temporada alta (junio-septiembre): {low, high}.
-const SUMMER = (() => { const m = new Date().getMonth() + 1; return m >= 6 && m <= 9; })();
-const T = (name, low, high = low, note = '') => ({ name, rate: SUMMER ? high : low, note });
-function tollTariff(ref, lat, lon) {
-  switch (ref) {
-    case 'AP-6':  return T('AP-6 Villalba–Adanero', 15.70 / 69.6);
-    case 'AP-51': return T('AP-51 Villacastín–Ávila', 2.95 / 23.1);
-    case 'AP-61': return T('AP-61 San Rafael–Segovia', 4.95 / 27.68);
-    case 'AP-53': return T('AP-53 Santiago–Alto de Santo Domingo', 7.25 / 56.6);
-    case 'AP-66': return T('AP-66 León–Campomanes (Huerna)', 16.20 / 77.76);
-    case 'AP-71': return T('AP-71 León–Astorga', 6.20 / 37.7, 6.20 / 37.7, 'más barata de noche');
-    case 'AP-9':  return T('AP-9 Ferrol–Tui', 28.10 / 219.6);
-    case 'AP-15': return T('AP-15 Tudela–Irurzun', 14.05 / 112.6);
-    case 'AP-1':  return T('AP-1 Vitoria–Eibar', 10.04 / 46.13);
-    case 'AP-8':  return lon > -2.9 ? T('AP-8 Bilbao–Behobia', 16.96 / 105.6) : T('AP-8 Variante Sur (Bilbao)', 2.05 / 19.4);
-    case 'AP-68': return lat > 42.72 ? T('AP-68 tramo vasco', 4.25 / 60) : T('AP-68 (gratis desde 11/11/2026)', 0);
-    case 'AP-46': return T('AP-46 Málaga–Las Pedrizas', 4.35 / 28.04, 6.60 / 28.04);
-    case 'AP-7':
-      if (lon < -5.15) return T('AP-7 Estepona–Guadiaro', 2.45 / 22.48, 4.05 / 22.48);
-      if (lon < -4.3)  return T('AP-7 Málaga–Estepona', 9.55 / 82.66, 15.50 / 82.66);
-      if (lat > 37.62 && lon > -1.0) return T('AP-7 Alicante–Cartagena', 5.70 / 76.6, 10.20 / 76.6);
-      if (lat < 37.7 && lon < -0.9)  return T('AP-7 Cartagena–Vera', 11.35 / 99.04, 11.35 / 99.04, 'gratis de 0 a 6 h');
-      return null;
-    case 'R-2':   return T('R-2 Madrid–Guadalajara', 6.40 / 55.1, 6.40 / 55.1, 'gratis de 0 a 6 h');
-    case 'R-3':   return T('R-3 Madrid–Arganda', 3.40 / 29.3, 3.40 / 29.3, 'gratis de 0 a 6 h');
-    case 'R-4':   return T('R-4 Madrid–Ocaña', 6.25 / 54.1, 6.25 / 54.1, 'gratis de 0 a 6 h');
-    case 'R-5':   return T('R-5 Madrid–Navalcarnero', 3.65 / 31.5, 3.65 / 31.5, 'gratis de 0 a 6 h');
-    case 'AP-36': return T('AP-36 Ocaña–La Roda', 14.15 / 123.2, 14.15 / 123.2, 'gratis de 0 a 6 h');
-    case 'AP-41': return T('AP-41 Madrid–Toledo', 5.95 / 51.8, 5.95 / 51.8, 'gratis de 0 a 6 h');
-    case 'M-12':  return T('M-12 Eje Aeropuerto', 1.55 / 8.4, 1.55 / 8.4, 'gratis de 0 a 6 h');
-    case 'AG-55': return T('AG-55 A Coruña–Carballo', 2.60 / 32.6);
-    case 'AG-57': return T('AG-57 Puxeiros–Baiona', 1.75 / 25.2);
-    case 'C-32':  return T('C-32 Castelldefels–El Vendrell', 13.45 / 56.3);
-    case 'C-16':
-      if (lat > 42.15) return T('C-16 Túnel del Cadí', 14.56 / 29.7);
-      if (lat < 41.45) return T('C-16 Túnels de Vallvidrera', 5.28 / 16.7);
-      return T('C-16 Sant Cugat–Manresa', 12.95 / 43.1, 12.95 / 43.1, 'más barata con Via-T entre semana');
-  }
-  return null;
-}
-const REF_RE = /^(AP|AG|R|M|C)-\d+$/;
-
-async function route(a, b, useTolls, useHighways = 1) {
+// ---- Rutas ----
+// Pide una ruta a Valhalla. opts: { tolls: bool, highways: bool, shortest: bool, alternates: n }
+async function route(a, b, opts) {
   const body = {
     locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }],
     costing: 'auto',
-    costing_options: { auto: { use_tolls: useTolls, use_highways: useHighways } },
-    alternates: useHighways ? 2 : 0,
+    costing_options: { auto: { use_tolls: opts.tolls ? 1 : 0, use_highways: opts.highways === false ? 0 : 1, shortest: !!opts.shortest } },
+    alternates: opts.alternates || 0,
+    elevation_interval: 200,
     units: 'km', language: 'es-ES',
     directions_options: { units: 'km' }
   };
@@ -406,9 +372,7 @@ async function route(a, b, useTolls, useHighways = 1) {
   });
   const d = await r.json();
   if (!r.ok || !d.trip) throw new Error(d.error || 'No se encontró ruta en coche entre esos puntos.');
-  const main = parseTrip(d.trip);
-  main.alts = (d.alternates || []).map(x => parseTrip(x.trip));
-  return main;
+  return [parseTrip(d.trip), ...(d.alternates || []).map(x => parseTrip(x.trip))];
 }
 // Carreteras principales de una ruta (las de más km), para distinguir alternativas
 function mainRoads(leg) {
@@ -421,36 +385,44 @@ function mainRoads(leg) {
 }
 function parseTrip(trip) {
   const leg = trip.legs[0];
-  const shape = decodePolyline(leg.shape);
-  // Agrupa los tramos de pago por autopista y aplica su tarifa
-  const groups = {};
-  // Ferris (maniobra tipo 28): no son peaje ni gastan gasolina; el billete va en "Otros gastos"
+  // Ferris (maniobra tipo 28): no gastan gasolina; el billete va en "Otros gastos"
   const ferries = leg.maneuvers.filter(m => m.type === 28).map(m => ({ name: (m.street_names || ['Ferry'])[0], km: m.length }));
-  for (const m of leg.maneuvers.filter(m => m.toll && m.type !== 28)) {
-    const ref = (m.street_names || []).find(n => REF_RE.test(n)) || (m.street_names || [])[0] || 'Vía de pago';
-    const [lat, lon] = shape[Math.min(m.begin_shape_index, shape.length - 1)];
-    const t = tollTariff(ref, lat, lon);
-    const name = t ? t.name : ref;
-    const g = groups[name] || (groups[name] = { name, km: 0, rate: t ? t.rate : null, note: t ? t.note : 'sin tarifa conocida' });
-    g.km += m.length;
+  // Tramos por velocidad media (para estimar el consumo) y desnivel acumulado
+  const segs = leg.maneuvers.filter(m => m.type !== 28 && m.length > 0 && m.time > 0).map(m => [m.length, m.length / m.time * 3600]);
+  let up = 0, down = 0;
+  const el = leg.elevation || [];
+  // Con histéresis de 10 m para no contar el ruido del modelo de altura (puentes, túneles…)
+  let ref = el[0];
+  for (let i = 1; i < el.length; i++) {
+    if (el[i] - ref > 10) { up += el[i] - ref; ref = el[i]; }
+    else if (ref - el[i] > 10) { down += ref - el[i]; ref = el[i]; }
   }
-  const tolls = Object.values(groups);
-  const tollKm = tolls.reduce((s, g) => s + g.km, 0);
   return {
     km: trip.summary.length, sec: trip.summary.time,
     ferries, ferryKm: ferries.reduce((s, f) => s + f.km, 0),
-    tollKm, tolls, hasToll: trip.summary.has_toll || tollKm > 0,
-    roads: mainRoads(leg),
-    shape
+    hasToll: !!trip.summary.has_toll, hasHighway: !!trip.summary.has_highway,
+    segs, up, down, roads: mainRoads(leg), shape: decodePolyline(leg.shape)
   };
 }
 
-// ---- Cálculo ----
-let state = null;               // { a, b, toll, free }
-const overrides = { toll: null, free: null };
+// ---- Consumo según la ruta (para encontrar la que gasta menos, como el modo eco de Google Maps) ----
+// Consumo relativo según la velocidad: a 100 km/h = tu consumo. Más rápido gasta más (aire), muy lento o ciudad también.
+const speedCurve = v => 0.6 + 18 / v + 0.000035 * v * v;
+const speedFactor = v => speedCurve(Math.min(140, Math.max(15, v))) / speedCurve(100);
+// Litros por coche en un sentido. Las cuestas suman (subir 1.000 m ≈ 0,8 L en un coche normal),
+// descontando el desnivel "normal" que ya incluye un consumo medio (≈4 m por km).
+function routeLiters(r, reverse = false) {
+  const cons = consEff();
+  let l = r.segs.reduce((s, [km, v]) => s + km * cons * speedFactor(v) / 100, 0);
+  const climb = reverse ? r.down : r.up;
+  const kg = 1400 + 75 * Math.ceil(Math.max(1, num('people')) / carCount()) + ($('loaded').checked ? 100 : 0);
+  const jPerL = $('fuel').value === 'Precio Gasoleo A' ? 36e6 : 32e6;
+  l += Math.max(0, climb - 4 * (r.km - r.ferryKm)) * kg * 9.81 / (jPerL * 0.3) * 0.5;
+  return l;
+}
 
-const tollEur = g => g.km * (g.rate ?? num('tollrate'));
-const tollOneWay = r => r.tolls.reduce((s, g) => s + tollEur(g), 0);
+// ---- Cálculo ----
+let state = null;               // { a, b, options: [{ r, keys: [...] }], sel }
 // ---- Tipo de coche y consumo real ----
 // Consumo medio real en carretera (L/100 km): [gasolina, diésel]
 const CAR_CONS = { small: [5.6, 4.6], compact: [6.4, 5.1], sedan: [6.9, 5.4], suv: [7.8, 6.2], van: [8.8, 7.2], hybrid: [4.9, 4.9] };
@@ -468,7 +440,7 @@ function updateConsInfo() {
 let extras = [];
 function drawExtras() {
   $('extras').innerHTML = extras.map((x, i) => `<div class="extra-row">
-    <input data-i="${i}" data-k="n" placeholder="Concepto (parking…)" value="${(x.n || '').replace(/"/g, '&quot;')}">
+    <input data-i="${i}" data-k="n" placeholder="Concepto (parking, peajes…)" value="${(x.n || '').replace(/"/g, '&quot;')}">
     <input data-i="${i}" data-k="v" type="number" step="0.01" min="0" placeholder="€" value="${x.v ?? ''}">
     <button type="button" data-del="${i}" aria-label="Quitar">×</button></div>`).join('');
 }
@@ -489,16 +461,53 @@ function updateCarsInfo() {
   const n = carCount(), people = Math.max(1, Math.round(num('people')));
   $('carsInfo').innerHTML = n === 1 ? '🚗 1 coche' : `${'🚗'.repeat(Math.min(n, 6))} <b>${n} coches</b> (${Math.ceil(people / n)} por coche)`;
 }
-function costs(r, key) {
-  const mult = $('roundtrip').checked ? 2 : 1, cars = carCount();
+function costs(r) {
+  const rt = $('roundtrip').checked, mult = rt ? 2 : 1, cars = carCount();
   const km = r.km * mult, sec = r.sec * mult;
-  const litersCar = (r.km - (r.ferryKm || 0)) * mult * consEff() / 100, liters = litersCar * cars;
-  const estToll = tollOneWay(r) * mult * cars;
-  const toll = overrides[key] != null ? overrides[key] * mult * cars : estToll;
+  const litersCar = routeLiters(r) + (rt ? routeLiters(r, true) : 0), liters = litersCar * cars;
   const fuel = { min: liters * num('pmin'), mid: liters * num('pmid'), max: liters * num('pmax') };
   const extra = extrasTotal();
-  const total = { min: fuel.min + toll + extra, mid: fuel.mid + toll + extra, max: fuel.max + toll + extra };
-  return { km, sec, liters, litersCar, toll, estToll, fuel, total, mult, cars, extra };
+  const total = { min: fuel.min + extra, mid: fuel.mid + extra, max: fuel.max + extra };
+  return { km, sec, liters, litersCar, fuel, total, mult, cars, extra, per100: litersCar / ((r.km - r.ferryKm) * mult) * 100 };
+}
+
+// ---- Opciones de ruta ----
+const KINDS = {
+  fast: { icon: '⚡', name: 'Más rápida', color: '#e8590c' },
+  eco:  { icon: '🍃', name: 'Menos consumo', color: '#2b8a3e' },
+  free: { icon: '🚫', name: 'Sin peajes', color: '#1971c2' },
+  slow: { icon: '🛣️', name: 'Sin autovías', color: '#ae3ec9' },
+  alt:  { icon: '↔️', name: 'Alternativa', color: '#868e96' }
+};
+const sameRoute = (x, y) => Math.abs(x.km - y.km) < 1 && Math.abs(x.sec - y.sec) < 90;
+function buildOptions(res) {
+  const opts = [];
+  const add = (r, key) => {
+    if (!r) return;
+    const o = opts.find(o => sameRoute(o.r, r));
+    if (o) { if (!o.keys.includes(key) && key !== 'alt') o.keys.push(key); return; }
+    opts.push({ r, keys: [key] });
+  };
+  const [fast, ...fastAlts] = res.fast;
+  add(fast, 'fast');
+  if (res.free) add(res.free[0], 'free');
+  if (res.slow) add(res.slow[0], 'slow');
+  const maxSec = fast.sec * 1.4;
+  [...fastAlts, ...(res.free || []).slice(1), ...(res.short || [])].filter(r => r.sec <= maxSec).forEach(r => add(r, 'alt'));
+  // Menos consumo: la que menos gasta sin tardar más de un 15 % que la más rápida (como hace Google)
+  const cands = opts.filter(o => o.r.sec <= fast.sec * 1.15);
+  const eco = cands.reduce((b, o) => routeLiters(o.r) < routeLiters(b.r) ? o : b, cands[0]);
+  eco.keys.push('eco');
+  const order = ['fast', 'eco', 'free', 'slow', 'alt'];
+  opts.forEach(o => o.keys.sort((x, y) => order.indexOf(x) - order.indexOf(y)));
+  return opts.sort((x, y) => order.indexOf(x.keys[0]) - order.indexOf(y.keys[0]) || x.r.sec - y.r.sec);
+}
+const optLabel = o => o.keys.map(k => KINDS[k].icon + ' ' + KINDS[k].name).join(' · ');
+const optColor = o => KINDS[o.keys[0]].color;
+function pickDefault() {
+  const pref = $('routePref').value;
+  const i = state.options.findIndex(o => o.keys.includes(pref));
+  return i >= 0 ? i : 0;
 }
 
 function render() {
@@ -506,77 +515,64 @@ function render() {
   if (!state) return;
   save();
   const people = Math.max(1, Math.round(num('people')));
-  const same = !state.toll.hasToll || (Math.abs(state.toll.km - state.free.km) < 0.5 && Math.abs(state.toll.sec - state.free.sec) < 30);
-  const cT = costs(state.toll, 'toll'), cF = costs(state.free, 'free');
+  const opts = state.options, sel = opts[state.sel], c = costs(sel.r);
+  const fastest = opts.find(o => o.keys.includes('fast')).r, cFast = costs(fastest);
+  const allC = opts.map(o => costs(o.r));
+  const minL = Math.min(...allC.map(x => x.liters));
 
-  // Recomendación
-  let best = 'free', verdict;
-  if (same) {
-    verdict = `<div class="verdict"><strong>Ruta sin peajes 👌</strong>La ruta más rápida no tiene peajes, así que no hay nada que decidir.</div>`;
-  } else {
-    const savedMin = (cF.sec - cT.sec) / 60;
-    const extraEur = cT.total.mid - cF.total.mid;   // lo que cuesta de más ir por peaje (peaje ± diferencia de gasolina)
-    const timeVal = num('timeval');
-    const eurPerHour = savedMin > 0 ? extraEur / (savedMin / 60) : Infinity;
-    if (savedMin <= 0 || extraEur <= 0) {
-      best = extraEur <= 0 && savedMin >= 0 ? 'toll' : 'free';
-      verdict = best === 'toll'
-        ? `<div class="verdict"><strong>Coge la de peajes</strong>Es más rápida y además sale igual o más barata.</div>`
-        : `<div class="verdict"><strong>Evita los peajes</strong>La ruta sin peajes no es más lenta. Pagar no tiene sentido.</div>`;
-    } else if (eurPerHour > timeVal) {
-      best = 'free';
-      verdict = `<div class="verdict"><strong>Evita los peajes: no compensa</strong>Pagarías <b>${fmtEur(extraEur)}</b> de más para ahorrar solo <b>${Math.round(savedMin)} min</b> (equivale a ${fmtEur(eurPerHour)}/h, más que los ${fmtEur(timeVal)}/h que vale tu tiempo). Son ${fmtEur(extraEur / people)} por persona que os ahorráis.</div>`;
-    } else {
-      best = 'toll';
-      verdict = `<div class="verdict warn"><strong>Los peajes compensan</strong>Por <b>${fmtEur(extraEur)}</b> más (${fmtEur(extraEur / people)}/persona) ahorras <b>${Math.round(savedMin)} min</b> (${fmtEur(eurPerHour)}/h, por debajo de tus ${fmtEur(timeVal)}/h).</div>`;
-    }
-  }
+  const optCards = opts.map((o, i) => {
+    const oc = allC[i], dt = Math.round((oc.sec - cFast.sec) / 60), dl = oc.liters - minL;
+    return `<button type="button" class="opt ${i === state.sel ? 'on' : ''}" data-i="${i}" style="--c:${optColor(o)}">
+      <div class="opt-t">${optLabel(o)}</div>
+      <div class="opt-n"><b>${fmtTime(oc.sec)}</b>${dt > 0 ? ` <span class="small">+${dt} min</span>` : ''}</div>
+      <div class="small">${fmtKm(oc.km)} · ${oc.liters.toFixed(1)} L${dl > 0.05 ? ` (+${dl.toFixed(1)})` : ''}</div>
+      <div class="opt-p">${fmtEur(oc.total.mid / people)}<span class="small">/pers.</span></div>
+      <div class="small">${o.r.roads.join(' · ')}</div>
+      ${o.r.hasToll ? '<div class="tag">Tiene peajes</div>' : ''}
+    </button>`;
+  }).join('');
 
-  const card = (key, r, c, title, isBest) => `
-    <div class="route ${isBest ? 'best' : ''}">
-      <h3><span class="dot" style="background:${COLORS[key]}"></span>${title}${isBest ? '<span class="badge">Recomendada</span>' : ''}</h3>
+  const r = sel.r;
+  const ecoO = opts.find(o => o.keys.includes('eco'));
+  const ecoSave = !sel.keys.includes('eco') ? c.liters - costs(ecoO.r).liters : 0;
+  const detail = `
+    <div class="route best">
+      <h3><span class="dot" style="background:${optColor(sel)}"></span>${optLabel(sel)}</h3>
       <div class="small">${c.mult === 2 ? 'Ida y vuelta' : 'Solo ida'}${c.cars > 1 ? ` · <b>${c.cars} coches</b> (total de todos)` : ''}</div>
-      <div class="big">${fmtEur(c.total.mid)}</div>
-      <div class="small">Rango: ${fmtEur(c.total.min)} – ${fmtEur(c.total.max)}</div>
-      <div class="big" style="font-size:1.15rem">${fmtEur(c.total.mid / people)} <span class="small">/ persona (${people})</span></div>
-      <div class="small">Rango: ${fmtEur(c.total.min / people)} – ${fmtEur(c.total.max / people)}</div>
+      <div class="detail-grid">
+        <div><div class="big">${fmtEur(c.total.mid)}</div><div class="small">Total · ${fmtEur(c.total.min)} – ${fmtEur(c.total.max)}</div></div>
+        <div><div class="big" style="color:var(--accent)">${fmtEur(c.total.mid / people)}</div><div class="small">Cada uno (${people}) · ${fmtEur(c.total.min / people)} – ${fmtEur(c.total.max / people)}</div></div>
+      </div>
       <hr>
       ${c.cars > 1 ? `<div class="kv"><span>Por coche</span><span>${fmtEur(c.total.mid / c.cars)}</span></div>` : ''}
       <div class="kv"><span>Distancia</span><span>${fmtKm(c.km)}</span></div>
       <div class="kv"><span>Tiempo</span><span>${fmtTime(c.sec)}</span></div>
       <div class="kv"><span>Combustible</span><span>${c.liters.toFixed(1)} L${c.cars > 1 ? ` (${c.litersCar.toFixed(1)} L/coche)` : ''} · ${fmtEur(c.fuel.mid)}</span></div>
-      ${r.ferries.length ? `<div class="small" style="margin:6px 0;padding:6px 8px;border-radius:8px;background:var(--warnbg)">⛴️ Incluye ferry: ${r.ferries.map(f => `${f.name} (${fmtKm(f.km)})`).join(', ')}. Añade el billete del coche y pasajeros en <b>Otros gastos</b>.</div>` : ''}
+      <div class="kv"><span>Consumo estimado en esta ruta</span><span>${c.per100.toFixed(1)} L/100 km</span></div>
+      <div class="kv"><span>Desnivel (subida)</span><span>${Math.round(r.up).toLocaleString('es-ES')} m</span></div>
       ${c.extra > 0 ? `<div class="kv"><span>Otros gastos</span><span>${fmtEur(c.extra)}</span></div>` : ''}
-      <div class="kv"><span>Km de peaje</span><span>${fmtKm(r.tollKm * c.mult)}</span></div>
-      <div class="kv"><span>Peajes ${overrides[key] != null ? '(tuyo)' : '(tarifa 2026)'}${c.cars > 1 ? ` ×${c.cars}` : ''}</span><span>${fmtEur(c.toll)}</span></div>
-      ${r.tolls.length ? `<div class="small" style="margin-top:4px">${r.tolls.map(g => `${g.name}: ${fmtKm(g.km)} × ${(g.rate ?? num('tollrate')).toFixed(3).replace('.', ',')} €/km = <b>${fmtEur(tollEur(g))}</b>${g.note ? ` <i>(${g.note})</i>` : ''}`).join('<br>')}${c.mult === 2 ? '<br>(por trayecto)' : ''}</div>` : ''}
-      ${r.tollKm > 0 ? `<div class="toll-override"><label for="ov-${key}">¿Precio real del peaje (solo ida, €)?</label>
-        <input id="ov-${key}" type="number" step="0.01" min="0" placeholder="${tollOneWay(r).toFixed(2)}" value="${overrides[key] ?? ''}"></div>` : ''}
+      ${r.hasToll ? `<div class="note">🛣️ Esta ruta tiene peajes (no están incluidos en el precio). Si quieres sumarlos, añádelos en <b>Otros gastos</b> o elige <b>🚫 Sin peajes</b>.</div>` : ''}
+      ${r.ferries.length ? `<div class="note">⛴️ Incluye ferry: ${r.ferries.map(f => `${f.name} (${fmtKm(f.km)})`).join(', ')}. Añade el billete en <b>Otros gastos</b>.</div>` : ''}
+      ${ecoSave > 0.3 ? `<div class="note eco">🍃 La ruta de menos consumo gasta ${ecoSave.toFixed(1)} L menos (${fmtEur(ecoSave * num('pmid'))}).</div>` : ''}
     </div>`;
 
-  state.best = same ? 'free' : best;
-  const bc = state.best === 'toll' ? cT : cF;
-  lastSummary = buildSummary(bc, state.best === 'toll' ? state.toll : state.free, same, people);
+  lastSummary = buildSummary(c, sel, people);
   updateUrl();
   $('results').innerHTML = (sharedNote ? `<div class="shared-note">📨 Te han compartido este viaje. Puedes cambiar cualquier dato y se recalcula.</div>` : '')
     + `<div class="share">
       <button type="button" id="shareBtn">🔗 Compartir viaje</button>
       <a class="wa" id="waBtn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(lastSummary)}">WhatsApp</a>
       <button type="button" id="copyBtn">📋 Copiar resumen</button>
-    </div>` + verdict + (same
-    ? `<div class="routes" style="grid-template-columns:1fr">${card('free', state.free, cF, 'Ruta más rápida', true)}</div>`
-    : `<div class="routes">${card('toll', state.toll, cT, 'Con peajes (más rápida)', best === 'toll')}${card('free', state.free, cF, 'Sin peajes', best === 'free')}</div>`)
-    + `<div class="card alts" id="alts" style="margin-top:16px"></div>`
+    </div>
+    <div class="opts">${optCards}</div>` + detail
     + `<div class="card stations" id="stations"></div>`;
   renderStations();
-  renderAlts(people);
-  drawAltLayer();
+  drawRoutes();
   $('shareBtn').onclick = shareTrip;
   $('copyBtn').onclick = () => copyText(lastSummary, $('copyBtn'), '📋 Copiar resumen');
-
-  ['toll', 'free'].forEach(k => {
-    const el = $('ov-' + k);
-    if (el) el.addEventListener('change', () => { overrides[k] = el.value === '' ? null : parseFloat(el.value); render(); });
+  document.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    state.sel = +b.dataset.i;
+    render();
   });
 }
 
@@ -601,66 +597,25 @@ map.on('click', async e => {
   div.querySelector('#popName').textContent = it.name;
 });
 
-// ---- Todas las rutas ----
-function buildOptions() {
-  const out = [];
-  const add = (r, label) => {
-    if (!r) return;
-    if (out.some(o => Math.abs(o.r.km - r.km) < 1 && Math.abs(o.r.sec - r.sec) < 90)) return;
-    out.push({ r, label });
-  };
-  add(state.toll, state.toll.hasToll ? 'Más rápida (con peajes)' : 'Más rápida');
-  add(state.free, 'Sin peajes');
-  // Alternativas absurdas (mucho más lentas que la más rápida) no se enseñan
-  const maxSec = Math.min(state.toll.sec, state.free.sec) * 1.4;
-  (state.toll.alts || []).filter(r => r.sec <= maxSec).forEach(r => add(r, 'Alternativa'));
-  (state.free.alts || []).filter(r => r.sec <= maxSec).forEach(r => add(r, 'Alternativa sin peajes'));
-  add(state.slow, 'Sin autovías (carreteras nacionales)');
-  return out;
-}
-let altLayer = L.layerGroup().addTo(map), altSelected = null;
-function renderAlts(people) {
-  const box = $('alts'); if (!box) return;
-  const opts = state.options = buildOptions();
-  if (opts.length < 2) { box.remove(); return; }
-  const rows = opts.map((o, i) => {
-    const c = costs(o.r, o.r === state.toll ? 'toll' : o.r === state.free ? 'free' : null);
-    return `<tr data-i="${i}" class="${altSelected === i ? 'on' : ''}">
-      <td><b>${o.label}</b><div class="small">${o.r.roads.join(' · ') || ''}</div></td>
-      <td class="n">${fmtKm(c.km)}</td><td class="n">${fmtTime(c.sec)}</td>
-      <td class="n">${c.toll > 0 ? fmtEur(c.toll) : '—'}</td>
-      <td class="n"><b>${fmtEur(c.total.mid)}</b><div class="small">${fmtEur(c.total.mid / people)}/pers.</div></td></tr>`;
-  }).join('');
-  box.innerHTML = `<h3 style="margin:0 0 4px;font-size:1rem">🗺️ Todas las rutas (${opts.length})</h3>
-    <div class="small" style="margin-bottom:6px">Toca una para verla en el mapa.</div>
-    <div class="tbl"><table><thead><tr><th>Ruta</th><th class="n">Km</th><th class="n">Tiempo</th><th class="n">Peajes</th><th class="n">Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  box.querySelectorAll('tr[data-i]').forEach(tr => tr.onclick = () => {
-    altSelected = +tr.dataset.i === altSelected ? null : +tr.dataset.i;
-    drawAltLayer(); box.querySelectorAll('tr[data-i]').forEach(t => t.classList.toggle('on', +t.dataset.i === altSelected));
-    if (altSelected != null) $('map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  });
-}
-function drawAltLayer() {
-  altLayer.clearLayers();
-  (state.options || []).forEach((o, i) => {
-    if (o.r === state.toll || o.r === state.free) return;
-    L.polyline(o.r.shape, { color: '#868e96', weight: 3, opacity: .55, dashArray: '2 6' }).addTo(altLayer).bindTooltip(o.label);
-  });
-  if (altSelected != null) {
-    const o = state.options[altSelected];
-    const pl = L.polyline(o.r.shape, { color: '#ae3ec9', weight: 7, opacity: .9 }).addTo(altLayer).bindTooltip(o.label);
-    pl.bringToFront(); map.fitBounds(pl.getBounds(), { padding: [24, 24] });
-  }
-}
-
-function drawMap() {
+let lastFit = null;
+function drawRoutes() {
   layers.clearLayers();
-  const same = !state.toll.hasToll;
-  if (!same) L.polyline(state.toll.shape, { color: COLORS.toll, weight: 5, opacity: .8 }).addTo(layers).bindTooltip('Con peajes');
-  const free = L.polyline(state.free.shape, { color: COLORS.free, weight: 5, opacity: .8, dashArray: same ? null : '8 6' }).addTo(layers).bindTooltip('Sin peajes');
+  state.options.forEach((o, i) => {
+    if (i === state.sel) return;
+    L.polyline(o.r.shape, { color: '#fff', weight: 8, opacity: .8 }).addTo(layers);
+    L.polyline(o.r.shape, { color: optColor(o), weight: 5, opacity: .7, dashArray: '10 8' }).addTo(layers).bindTooltip(optLabel(o) + ' (toca para elegirla)')
+      .on('click', ev => { L.DomEvent.stop(ev); state.sel = i; render(); });
+  });
+  const sel = state.options[state.sel];
+  const pl = L.polyline(sel.r.shape, { color: optColor(sel), weight: 7, opacity: .95 }).addTo(layers).bindTooltip(optLabel(sel));
   L.marker([state.a.lat, state.a.lon]).addTo(layers).bindTooltip('Origen');
   L.marker([state.b.lat, state.b.lon]).addTo(layers).bindTooltip('Destino');
-  map.fitBounds(free.getBounds().extend(L.polyline(state.toll.shape).getBounds()), { padding: [24, 24] });
+  // Encuadra solo cuando cambia el viaje, no al cambiar de ruta
+  const key = state.a.lat + ',' + state.b.lat;
+  if (lastFit !== key) {
+    const bounds = pl.getBounds(); state.options.forEach(o => bounds.extend(L.polyline(o.r.shape).getBounds()));
+    map.fitBounds(bounds, { padding: [24, 24] }); lastFit = key;
+  }
 }
 
 // ---- Precios de gasolineras (datos oficiales del Ministerio) ----
@@ -760,10 +715,10 @@ function renderStations() {
   stationLayer.clearLayers();
   if (!state) return;
   if (!stations) { box.innerHTML = '<div class="small">Cargando gasolineras…</div>'; return; }
-  const routeShape = (state.best === 'toll' ? state.toll : state.free).shape;
+  const selR = state.options[state.sel].r, routeShape = selR.shape;
   const list = (stationTab === 'origin' ? nearOrigin(10) : alongRoute(routeShape, 2)).slice(0, 6);
   const avg = nationalStats().mean;
-  const liters = consEff() * (state.best === 'toll' ? state.toll.km : state.free.km) * ($('roundtrip').checked ? 2 : 1) / 100;
+  const liters = costs(selR).litersCar;
   const rows = list.map((x, i) => {
     const diff = x.p - avg;
     const gm = `https://www.google.com/maps/dir/?api=1&destination=${x.s.lat},${x.s.lon}`;
@@ -791,18 +746,26 @@ loadStations().then(() => {
   renderStations();
 }).catch(() => { $('suggest').textContent = 'No se pudieron cargar los precios oficiales de hoy. Pon los precios a mano.'; });
 
-$('car').addEventListener('change', () => { applyCar(); render(); });
+function rebuild() {
+  if (!state) return render();
+  const key = state.options[state.sel];
+  state.options = buildOptions(state.res);
+  const i = state.options.findIndex(o => o.r === key.r); state.sel = i >= 0 ? i : 0;
+  render();
+}
+$('car').addEventListener('change', () => { applyCar(); rebuild(); });
+$('routePref').addEventListener('change', () => { if (state) { state.sel = pickDefault(); render(); } });
 $('cons').addEventListener('input', () => { $('car').value = 'custom'; });
-['loaded', 'aircon'].forEach(id => $(id).addEventListener('change', render));
+['loaded', 'aircon'].forEach(id => $(id).addEventListener('change', rebuild));
 $('fuel').addEventListener('change', () => {
-  applyCar(); render();
+  applyCar(); rebuild();
   if (!stations) return;
   renderSuggest(); applySuggestion(nationalStats()); renderStations();
 });
 
 // ---- Compartir el viaje (todo va en el enlace) ----
-let lastSummary = '', sharedNote = false, pendingOverrides = null;
-const SHARE_FIELDS = ['fuel', 'car', 'cons', 'people', 'seats', 'pmin', 'pmid', 'pmax', 'tollrate', 'timeval'];
+let lastSummary = '', sharedNote = false, pendingRoute = null;
+const SHARE_FIELDS = ['fuel', 'car', 'cons', 'people', 'seats', 'pmin', 'pmid', 'pmax', 'routePref'];
 function shareUrl() {
   if (!state) return location.href.split('#')[0];
   const q = new URLSearchParams();
@@ -814,18 +777,18 @@ function shareUrl() {
   const ex = extras.filter(x => x.v > 0).map(x => `${(x.n || 'Gasto').replace(/[|~]/g, ' ')}~${x.v}`).join('|');
   if (ex) q.set('x', ex);
   SHARE_FIELDS.forEach(f => q.set(f, $(f).value));
-  if (overrides.toll != null) q.set('pt', overrides.toll);
-  if (overrides.free != null) q.set('pf', overrides.free);
+  q.set('r', state.options[state.sel].keys[0]);
   return location.href.split('#')[0] + '#' + q.toString();
 }
 function updateUrl() { try { history.replaceState(null, '', shareUrl()); } catch (e) {} }
-function buildSummary(c, r, same, people) {
+function buildSummary(c, o, people) {
   const from = state.a.main || state.a.name.split(',')[0], to = state.b.main || state.b.name.split(',')[0];
   const lines = [
     `🚗 ${from} → ${to}${c.mult === 2 ? ' (ida y vuelta)' : ''}`,
-    `📍 ${fmtKm(c.km)} · ⏱️ ${fmtTime(c.sec)} · ${same ? 'sin peajes' : (state.best === 'toll' ? 'con peajes' : 'evitando peajes')}`,
+    `🗺️ Ruta: ${optLabel(o)}${o.r.hasToll ? ' (con peajes)' : ''}`,
+    `📍 ${fmtKm(c.km)} · ⏱️ ${fmtTime(c.sec)} · ⛽ ${c.liters.toFixed(1)} L`,
     `👥 ${people} personas${c.cars > 1 ? `, ${c.cars} coches` : ''}`,
-    `⛽ Gasolina: ${fmtEur(c.fuel.mid)}${c.toll > 0 ? ` · 🛣️ Peajes: ${fmtEur(c.toll)}` : ''}${c.extra > 0 ? ` · 🅿️ Otros: ${fmtEur(c.extra)}` : ''}`,
+    `⛽ Gasolina: ${fmtEur(c.fuel.mid)}${c.extra > 0 ? ` · 🅿️ Otros: ${fmtEur(c.extra)}` : ''}`,
     `💶 Total: ${fmtEur(c.total.mid)} (${fmtEur(c.total.min)} – ${fmtEur(c.total.max)})`,
     `👉 Cada uno: *${fmtEur(c.total.mid / people)}*`,
     '', `Detalles: ${shareUrl()}`
@@ -860,7 +823,7 @@ function loadFromUrl() {
   $('aircon').checked = q.get('ac') === '1';
   if (q.get('x')) { extras = q.get('x').split('|').map(p => { const [n, v] = p.split('~'); return { n, v: parseFloat(v) || 0 }; }); drawExtras(); }
   ac.from.pick(o); ac.to.pick(d);
-  pendingOverrides = { toll: q.has('pt') ? parseFloat(q.get('pt')) : null, free: q.has('pf') ? parseFloat(q.get('pf')) : null };
+  pendingRoute = q.get('r');
   sharedNote = true;
   return true;
 }
@@ -874,12 +837,17 @@ $('form').addEventListener('submit', async e => {
   try {
     const a = places.from || await geocode($('from').value.trim());
     const b = places.to || await geocode($('to').value.trim());
-    const [toll, free, slow] = await Promise.all([route(a, b, 1), route(a, b, 0), route(a, b, 0, 0).catch(() => null)]);
-    state = { a, b, toll, free, slow };
-    altSelected = null;
-    overrides.toll = pendingOverrides?.toll ?? null; overrides.free = pendingOverrides?.free ?? null;
-    pendingOverrides = null;
-    drawMap();
+    const soft = p => p.catch(() => null);
+    const [fast, free, slow, short] = await Promise.all([
+      route(a, b, { tolls: true, alternates: 2 }),
+      soft(route(a, b, { tolls: false, alternates: 1 })),
+      soft(route(a, b, { tolls: false, highways: false })),
+      soft(route(a, b, { tolls: true, shortest: true }))
+    ]);
+    state = { a, b, res: { fast, free, slow, short } };
+    state.options = buildOptions(state.res);
+    if (pendingRoute) { const i = state.options.findIndex(o => o.keys.includes(pendingRoute)); state.sel = i >= 0 ? i : pickDefault(); pendingRoute = null; }
+    else state.sel = pickDefault();
     render();
   } catch (err) {
     $('err').textContent = err.message || 'Algo ha fallado. Inténtalo de nuevo.';
@@ -896,7 +864,8 @@ $('swap').addEventListener('click', () => {
 });
 updateCarsInfo();
 if (fromShare) $('form').requestSubmit();
-['cons', 'people', 'seats', 'pmin', 'pmid', 'pmax', 'tollrate', 'timeval', 'roundtrip'].forEach(id => $(id).addEventListener('input', render));
+['pmin', 'pmid', 'pmax', 'roundtrip'].forEach(id => $(id).addEventListener('input', render));
+['cons', 'people', 'seats'].forEach(id => $(id).addEventListener('input', rebuild));
 </script>
 </body>
 </html>

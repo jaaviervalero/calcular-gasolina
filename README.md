@@ -4,7 +4,7 @@ Calculadora de gastos de viaje en coche para ir con amigos:
 
 - Origen y destino → km y tiempo de la ruta en coche.
 - Compara **ruta con peajes** vs **sin peajes** y te dice si compensa pagar según lo que valga tu tiempo (€/h).
-- Peaje estimado por km de autopista de pago (o mete el precio real).
+- Peajes con las **tarifas 2026 de cada autopista** (AP-6, AP-9, AP-7, C-32, C-16, radiales…), prorrateadas por los km que haces; AP-68 gratis desde el 11/11/2026 salvo el tramo vasco. Puedes meter el precio exacto si lo sabes.
 - Consumo, precio del combustible con **rango mínimo / actual / máximo**, ida y vuelta y **precio por persona**.
 - **Precio medio de hoy en España** (gasolina 95, 98 o diésel) con datos oficiales del Ministerio, para rellenar los precios mínimo/medio/máximo automáticamente.
 - **Gasolineras más baratas** cerca del origen o a lo largo de la ruta, en el mapa y con enlace para ir.

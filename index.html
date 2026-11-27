@@ -125,9 +125,10 @@ footer a{color:var(--accent-2)}
       <hr>
       <h2>Peajes</h2>
       <div class="row">
-        <div><label for="tollrate">Peaje estimado (€/km)</label><input id="tollrate" type="number" step="0.01" min="0" value="0.12"></div>
+        <div><label for="tollrate">Vía de pago sin tarifa (€/km)</label><input id="tollrate" type="number" step="0.01" min="0" value="0.13"></div>
         <div><label for="timeval">Tu tiempo vale (€/h)</label><input id="timeval" type="number" step="1" min="0" value="20"></div>
       </div>
+      <div class="hint">Los peajes se calculan con las tarifas 2026 de cada autopista (turismo). El €/km solo se usa si la ruta pasa por una vía de pago que no está en la tabla.</div>
       <div class="hint">Si pagar el peaje te cuesta más de lo que vale el tiempo que ahorras, te recomiendo evitarlo. Ej: 20 € para ahorrar 10 min = 120 €/h → no compensa.</div>
 
       <button type="submit" id="go">Calcular</button>
@@ -142,7 +143,7 @@ footer a{color:var(--accent-2)}
 
   <footer>
     Rutas: <a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noopener">Valhalla</a> (servidor de FOSSGIS) · Búsqueda: <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Precios: <a href="https://geoportalgasolineras.es/" target="_blank" rel="noopener">Ministerio para la Transición Ecológica</a>.
-    El precio del peaje es una estimación por km de autopista de pago; si sabes el precio real, escríbelo en la tarjeta de la ruta.
+    Peajes: tarifas 2026 para turismos de cada autopista (Informe AEA 2026, Ministerio de Transportes, DOGC y diputaciones forales), prorrateadas por los km que recorres; no incluye descuentos por telepeaje ni tarifas nocturnas. Si sabes el precio exacto, escríbelo en la tarjeta de la ruta.
   </footer>
 </div>
 
@@ -204,6 +205,51 @@ async function geocode(q) {
   return { lat: +d[0].lat, lon: +d[0].lon, name: d[0].display_name };
 }
 
+// ---- Tarifas de peaje 2026 (turismos) ----
+// €/km = precio del recorrido completo / km. Fuentes: Informe de peajes AEA 2026, Ministerio de Transportes,
+// DOGC (Cataluña) y diputaciones forales (AP-68 vasca desde el 11/11/2026).
+// Algunas vías tienen tarifa de temporada alta (junio-septiembre): {low, high}.
+const SUMMER = (() => { const m = new Date().getMonth() + 1; return m >= 6 && m <= 9; })();
+const T = (name, low, high = low, note = '') => ({ name, rate: SUMMER ? high : low, note });
+function tollTariff(ref, lat, lon) {
+  switch (ref) {
+    case 'AP-6':  return T('AP-6 Villalba–Adanero', 15.70 / 69.6);
+    case 'AP-51': return T('AP-51 Villacastín–Ávila', 2.95 / 23.1);
+    case 'AP-61': return T('AP-61 San Rafael–Segovia', 4.95 / 27.68);
+    case 'AP-53': return T('AP-53 Santiago–Alto de Santo Domingo', 7.25 / 56.6);
+    case 'AP-66': return T('AP-66 León–Campomanes (Huerna)', 16.20 / 77.76);
+    case 'AP-71': return T('AP-71 León–Astorga', 6.20 / 37.7, 6.20 / 37.7, 'más barata de noche');
+    case 'AP-9':  return T('AP-9 Ferrol–Tui', 28.10 / 219.6);
+    case 'AP-15': return T('AP-15 Tudela–Irurzun', 14.05 / 112.6);
+    case 'AP-1':  return T('AP-1 Vitoria–Eibar', 10.04 / 46.13);
+    case 'AP-8':  return lon > -2.9 ? T('AP-8 Bilbao–Behobia', 16.96 / 105.6) : T('AP-8 Variante Sur (Bilbao)', 2.05 / 19.4);
+    case 'AP-68': return lat > 42.72 ? T('AP-68 tramo vasco', 4.25 / 60) : T('AP-68 (gratis desde 11/11/2026)', 0);
+    case 'AP-46': return T('AP-46 Málaga–Las Pedrizas', 4.35 / 28.04, 6.60 / 28.04);
+    case 'AP-7':
+      if (lon < -5.15) return T('AP-7 Estepona–Guadiaro', 2.45 / 22.48, 4.05 / 22.48);
+      if (lon < -4.3)  return T('AP-7 Málaga–Estepona', 9.55 / 82.66, 15.50 / 82.66);
+      if (lat > 37.62 && lon > -1.0) return T('AP-7 Alicante–Cartagena', 5.70 / 76.6, 10.20 / 76.6);
+      if (lat < 37.7 && lon < -0.9)  return T('AP-7 Cartagena–Vera', 11.35 / 99.04, 11.35 / 99.04, 'gratis de 0 a 6 h');
+      return null;
+    case 'R-2':   return T('R-2 Madrid–Guadalajara', 6.40 / 55.1, 6.40 / 55.1, 'gratis de 0 a 6 h');
+    case 'R-3':   return T('R-3 Madrid–Arganda', 3.40 / 29.3, 3.40 / 29.3, 'gratis de 0 a 6 h');
+    case 'R-4':   return T('R-4 Madrid–Ocaña', 6.25 / 54.1, 6.25 / 54.1, 'gratis de 0 a 6 h');
+    case 'R-5':   return T('R-5 Madrid–Navalcarnero', 3.65 / 31.5, 3.65 / 31.5, 'gratis de 0 a 6 h');
+    case 'AP-36': return T('AP-36 Ocaña–La Roda', 14.15 / 123.2, 14.15 / 123.2, 'gratis de 0 a 6 h');
+    case 'AP-41': return T('AP-41 Madrid–Toledo', 5.95 / 51.8, 5.95 / 51.8, 'gratis de 0 a 6 h');
+    case 'M-12':  return T('M-12 Eje Aeropuerto', 1.55 / 8.4, 1.55 / 8.4, 'gratis de 0 a 6 h');
+    case 'AG-55': return T('AG-55 A Coruña–Carballo', 2.60 / 32.6);
+    case 'AG-57': return T('AG-57 Puxeiros–Baiona', 1.75 / 25.2);
+    case 'C-32':  return T('C-32 Castelldefels–El Vendrell', 13.45 / 56.3);
+    case 'C-16':
+      if (lat > 42.15) return T('C-16 Túnel del Cadí', 14.56 / 29.7);
+      if (lat < 41.45) return T('C-16 Túnels de Vallvidrera', 5.28 / 16.7);
+      return T('C-16 Sant Cugat–Manresa', 12.95 / 43.1, 12.95 / 43.1, 'más barata con Via-T entre semana');
+  }
+  return null;
+}
+const REF_RE = /^(AP|AG|R|M|C)-\d+$/;
+
 async function route(a, b, useTolls) {
   const body = {
     locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }],
@@ -218,12 +264,23 @@ async function route(a, b, useTolls) {
   const d = await r.json();
   if (!r.ok || !d.trip) throw new Error(d.error || 'No se encontró ruta en coche entre esos puntos.');
   const leg = d.trip.legs[0];
-  const tollKm = leg.maneuvers.filter(m => m.toll).reduce((s, m) => s + m.length, 0);
-  const tollRoads = [...new Set(leg.maneuvers.filter(m => m.toll).flatMap(m => m.street_names || []))];
+  const shape = decodePolyline(leg.shape);
+  // Agrupa los tramos de pago por autopista y aplica su tarifa
+  const groups = {};
+  for (const m of leg.maneuvers.filter(m => m.toll)) {
+    const ref = (m.street_names || []).find(n => REF_RE.test(n)) || (m.street_names || [])[0] || 'Vía de pago';
+    const [lat, lon] = shape[Math.min(m.begin_shape_index, shape.length - 1)];
+    const t = tollTariff(ref, lat, lon);
+    const name = t ? t.name : ref;
+    const g = groups[name] || (groups[name] = { name, km: 0, rate: t ? t.rate : null, note: t ? t.note : 'sin tarifa conocida' });
+    g.km += m.length;
+  }
+  const tolls = Object.values(groups);
+  const tollKm = tolls.reduce((s, g) => s + g.km, 0);
   return {
     km: d.trip.summary.length, sec: d.trip.summary.time,
-    tollKm, tollRoads, hasToll: d.trip.summary.has_toll || tollKm > 0,
-    shape: decodePolyline(leg.shape)
+    tollKm, tolls, hasToll: d.trip.summary.has_toll || tollKm > 0,
+    shape
   };
 }
 
@@ -231,11 +288,13 @@ async function route(a, b, useTolls) {
 let state = null;               // { a, b, toll, free }
 const overrides = { toll: null, free: null };
 
+const tollEur = g => g.km * (g.rate ?? num('tollrate'));
+const tollOneWay = r => r.tolls.reduce((s, g) => s + tollEur(g), 0);
 function costs(r, key) {
   const mult = $('roundtrip').checked ? 2 : 1;
   const km = r.km * mult, sec = r.sec * mult;
   const liters = km * num('cons') / 100;
-  const estToll = r.tollKm * num('tollrate') * mult;
+  const estToll = tollOneWay(r) * mult;
   const toll = overrides[key] != null ? overrides[key] * mult : estToll;
   const fuel = { min: liters * num('pmin'), mid: liters * num('pmid'), max: liters * num('pmax') };
   const total = { min: fuel.min + toll, mid: fuel.mid + toll, max: fuel.max + toll };
@@ -285,10 +344,10 @@ function render() {
       <div class="kv"><span>Tiempo</span><span>${fmtTime(c.sec)}</span></div>
       <div class="kv"><span>Combustible</span><span>${c.liters.toFixed(1)} L · ${fmtEur(c.fuel.mid)}</span></div>
       <div class="kv"><span>Km de peaje</span><span>${fmtKm(r.tollKm * c.mult)}</span></div>
-      <div class="kv"><span>Peajes ${overrides[key] != null ? '(tuyo)' : '(estimado)'}</span><span>${fmtEur(c.toll)}</span></div>
-      ${r.tollRoads.length ? `<div class="small">Vías de pago: ${r.tollRoads.slice(0, 6).join(', ')}</div>` : ''}
+      <div class="kv"><span>Peajes ${overrides[key] != null ? '(tuyo)' : '(tarifa 2026)'}</span><span>${fmtEur(c.toll)}</span></div>
+      ${r.tolls.length ? `<div class="small" style="margin-top:4px">${r.tolls.map(g => `${g.name}: ${fmtKm(g.km)} × ${(g.rate ?? num('tollrate')).toFixed(3).replace('.', ',')} €/km = <b>${fmtEur(tollEur(g))}</b>${g.note ? ` <i>(${g.note})</i>` : ''}`).join('<br>')}${c.mult === 2 ? '<br>(por trayecto)' : ''}</div>` : ''}
       ${r.tollKm > 0 ? `<div class="toll-override"><label for="ov-${key}">¿Precio real del peaje (solo ida, €)?</label>
-        <input id="ov-${key}" type="number" step="0.01" min="0" placeholder="${(r.tollKm * num('tollrate')).toFixed(2)}" value="${overrides[key] ?? ''}"></div>` : ''}
+        <input id="ov-${key}" type="number" step="0.01" min="0" placeholder="${tollOneWay(r).toFixed(2)}" value="${overrides[key] ?? ''}"></div>` : ''}
     </div>`;
 
   state.best = same ? 'free' : best;

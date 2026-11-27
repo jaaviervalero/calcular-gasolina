@@ -183,7 +183,7 @@ footer a{color:var(--accent-2)}
 
       <hr>
       <h2>Otros gastos</h2>
-      <div class="hint">Parking, peajes, ferry… (total del grupo, se reparte entre todos)</div>
+      <div class="hint">Parking, ferry, peaje exacto si lo sabes… (total del grupo, se reparte entre todos)</div>
       <div id="extras"></div>
       <button type="button" class="add-btn" id="addExtra">＋ Añadir gasto</button>
 
@@ -196,6 +196,8 @@ footer a{color:var(--accent-2)}
         <option value="slow">🛣️ Sin autovías</option>
       </select>
       <div class="hint">Te enseño todas y marco esta. Puedes cambiar de ruta tocando otra.</div>
+      <label class="check"><input type="checkbox" id="inclTolls" checked> Sumar peajes estimados</label>
+      <div class="hint">Si la ruta tiene peajes, calculo un precio aproximado con las tarifas 2026 de cada autopista. Es una estimación.</div>
 
       <details class="adv" id="adv">
         <summary>⚙️ Modo avanzado</summary>
@@ -233,7 +235,7 @@ footer a{color:var(--accent-2)}
 
   <footer>
     Rutas: <a href="https://valhalla.github.io/valhalla/" target="_blank" rel="noopener">Valhalla</a> (servidor de FOSSGIS) · Búsqueda: <a href="https://nominatim.org/" target="_blank" rel="noopener">Nominatim</a> · Mapa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Precios: <a href="https://geoportalgasolineras.es/" target="_blank" rel="noopener">Ministerio para la Transición Ecológica</a>.
-    El consumo por ruta es una estimación según la velocidad de cada tramo y las cuestas. Los peajes no se calculan: si quieres sumarlos, ponlos en «Otros gastos».
+    El consumo por ruta es una estimación según la velocidad de cada tramo y las cuestas. Peajes: <b>estimación</b> con las tarifas 2026 para turismos de cada autopista (Informe AEA 2026, Ministerio de Transportes, DOGC y diputaciones forales), prorrateadas por km; no incluye descuentos por telepeaje ni tarifas nocturnas.
   </footer>
 </div>
 
@@ -247,10 +249,11 @@ try {
   const saved = JSON.parse(localStorage.getItem('gasolina-amigos') || '{}');
   FIELDS.forEach(f => { if (saved[f] != null) $(f).value = saved[f]; });
   if (saved.roundtrip) $('roundtrip').checked = true;
+  if (saved.inclTolls === false) $('inclTolls').checked = false;
 } catch (e) {}
 function save() {
   try {
-    const o = {}; FIELDS.forEach(f => o[f] = $(f).value); o.roundtrip = $('roundtrip').checked;
+    const o = {}; FIELDS.forEach(f => o[f] = $(f).value); o.roundtrip = $('roundtrip').checked; o.inclTolls = $('inclTolls').checked;
     localStorage.setItem('gasolina-amigos', JSON.stringify(o));
   } catch (e) {}
 }
@@ -431,6 +434,52 @@ async function geocode(q) {
   return { lat: +d[0].lat, lon: +d[0].lon, name: d[0].display_name };
 }
 
+// ---- Tarifas de peaje 2026 (turismos) ----
+// €/km = precio del recorrido completo / km. Fuentes: Informe de peajes AEA 2026, Ministerio de Transportes,
+// DOGC (Cataluña) y diputaciones forales (AP-68 vasca desde el 11/11/2026).
+// Algunas vías tienen tarifa de temporada alta (junio-septiembre): {low, high}.
+const SUMMER = (() => { const m = new Date().getMonth() + 1; return m >= 6 && m <= 9; })();
+const T = (name, low, high = low, note = '') => ({ name, rate: SUMMER ? high : low, note });
+function tollTariff(ref, lat, lon) {
+  switch (ref) {
+    case 'AP-6':  return T('AP-6 Villalba–Adanero', 15.70 / 69.6);
+    case 'AP-51': return T('AP-51 Villacastín–Ávila', 2.95 / 23.1);
+    case 'AP-61': return T('AP-61 San Rafael–Segovia', 4.95 / 27.68);
+    case 'AP-53': return T('AP-53 Santiago–Alto de Santo Domingo', 7.25 / 56.6);
+    case 'AP-66': return T('AP-66 León–Campomanes (Huerna)', 16.20 / 77.76);
+    case 'AP-71': return T('AP-71 León–Astorga', 6.20 / 37.7, 6.20 / 37.7, 'más barata de noche');
+    case 'AP-9':  return T('AP-9 Ferrol–Tui', 28.10 / 219.6);
+    case 'AP-15': return T('AP-15 Tudela–Irurzun', 14.05 / 112.6);
+    case 'AP-1':  return T('AP-1 Vitoria–Eibar', 10.04 / 46.13);
+    case 'AP-8':  return lon > -2.9 ? T('AP-8 Bilbao–Behobia', 16.96 / 105.6) : T('AP-8 Variante Sur (Bilbao)', 2.05 / 19.4);
+    case 'AP-68': return lat > 42.72 ? T('AP-68 tramo vasco', 4.25 / 60) : T('AP-68 (gratis desde 11/11/2026)', 0);
+    case 'AP-46': return T('AP-46 Málaga–Las Pedrizas', 4.35 / 28.04, 6.60 / 28.04);
+    case 'AP-7':
+      if (lon < -5.15) return T('AP-7 Estepona–Guadiaro', 2.45 / 22.48, 4.05 / 22.48);
+      if (lon < -4.3)  return T('AP-7 Málaga–Estepona', 9.55 / 82.66, 15.50 / 82.66);
+      if (lat > 37.62 && lon > -1.0) return T('AP-7 Alicante–Cartagena', 5.70 / 76.6, 10.20 / 76.6);
+      if (lat < 37.7 && lon < -0.9)  return T('AP-7 Cartagena–Vera', 11.35 / 99.04, 11.35 / 99.04, 'gratis de 0 a 6 h');
+      return null;
+    case 'R-2':   return T('R-2 Madrid–Guadalajara', 6.40 / 55.1, 6.40 / 55.1, 'gratis de 0 a 6 h');
+    case 'R-3':   return T('R-3 Madrid–Arganda', 3.40 / 29.3, 3.40 / 29.3, 'gratis de 0 a 6 h');
+    case 'R-4':   return T('R-4 Madrid–Ocaña', 6.25 / 54.1, 6.25 / 54.1, 'gratis de 0 a 6 h');
+    case 'R-5':   return T('R-5 Madrid–Navalcarnero', 3.65 / 31.5, 3.65 / 31.5, 'gratis de 0 a 6 h');
+    case 'AP-36': return T('AP-36 Ocaña–La Roda', 14.15 / 123.2, 14.15 / 123.2, 'gratis de 0 a 6 h');
+    case 'AP-41': return T('AP-41 Madrid–Toledo', 5.95 / 51.8, 5.95 / 51.8, 'gratis de 0 a 6 h');
+    case 'M-12':  return T('M-12 Eje Aeropuerto', 1.55 / 8.4, 1.55 / 8.4, 'gratis de 0 a 6 h');
+    case 'AG-55': return T('AG-55 A Coruña–Carballo', 2.60 / 32.6);
+    case 'AG-57': return T('AG-57 Puxeiros–Baiona', 1.75 / 25.2);
+    case 'C-32':  return T('C-32 Castelldefels–El Vendrell', 13.45 / 56.3);
+    case 'C-16':
+      if (lat > 42.15) return T('C-16 Túnel del Cadí', 14.56 / 29.7);
+      if (lat < 41.45) return T('C-16 Túnels de Vallvidrera', 5.28 / 16.7);
+      return T('C-16 Sant Cugat–Manresa', 12.95 / 43.1, 12.95 / 43.1, 'más barata con Via-T entre semana');
+  }
+  return null;
+}
+const REF_RE = /^(AP|AG|R|M|C)-\d+$/;
+const TOLL_FALLBACK = 0.13;   // €/km para vías de pago que no están en la tabla
+
 // ---- Rutas ----
 // Pide una ruta a Valhalla. opts: { tolls: bool, highways: bool, shortest: bool, alternates: n }
 async function route(a, b, opts) {
@@ -459,7 +508,25 @@ function mainRoads(maneuvers) {
   }
   return Object.entries(km).sort((x, y) => y[1] - x[1]).slice(0, 3).map(x => x[0]);
 }
+// Peajes estimados de una ruta: agrupa los tramos de pago por autopista y aplica su tarifa por km
+function estimateTolls(trip) {
+  const groups = {};
+  for (const l of trip.legs) {
+    const shp = decodePolyline(l.shape);
+    for (const m of l.maneuvers.filter(m => m.toll && m.type !== 28)) {
+      const ref = (m.street_names || []).find(n => REF_RE.test(n)) || (m.street_names || [])[0] || 'Vía de pago';
+      const [lat, lon] = shp[Math.min(m.begin_shape_index, shp.length - 1)];
+      const t = tollTariff(ref, lat, lon);
+      const name = t ? t.name : ref;
+      const g = groups[name] || (groups[name] = { name, km: 0, rate: t ? t.rate : TOLL_FALLBACK, known: !!t, note: t ? t.note : '' });
+      g.km += m.length;
+    }
+  }
+  const list = Object.values(groups).filter(g => g.rate > 0 || g.km > 0);
+  return { list, eur: list.reduce((s, g) => s + g.km * g.rate, 0) };
+}
 function parseTrip(trip) {
+  const tolls = estimateTolls(trip);
   // Une todos los tramos (hay varios si hay paradas)
   const leg = {
     maneuvers: trip.legs.flatMap(l => l.maneuvers),
@@ -481,7 +548,8 @@ function parseTrip(trip) {
   return {
     km: trip.summary.length, sec: trip.summary.time,
     ferries, ferryKm: ferries.reduce((s, f) => s + f.km, 0),
-    hasToll: !!trip.summary.has_toll, hasHighway: !!trip.summary.has_highway,
+    hasToll: !!trip.summary.has_toll || tolls.eur > 0, hasHighway: !!trip.summary.has_highway,
+    tolls: tolls.list, tollEur: tolls.eur,
     segs, up, down, roads: mainRoads(leg.maneuvers), shape: leg.shape
   };
 }
@@ -561,13 +629,16 @@ function costs(r) {
   const km = r.km * mult, sec = r.sec * mult;
   const both = x => routeLiters(x) + (rt ? routeLiters(x, true) : 0);
   const litersCar = both(r);
-  const carsDetail = isMulti() ? [{ name: places.from?.main || $('from').value, people: parseInt($('mainPeople').value) || 1, km: r.km * mult, liters: litersCar },
-    ...extraCars.map(c => ({ name: c.place?.main || c.text || '¿?', people: c.people, km: c.route ? c.route.km * mult : 0, liters: c.route ? both(c.route) : 0, missing: !c.route }))] : null;
+  const inclT = $('inclTolls').checked, tollOf = x => inclT ? x.tollEur * mult : 0;
+  const carsDetail = isMulti() ? [{ name: places.from?.main || $('from').value, people: parseInt($('mainPeople').value) || 1, km: r.km * mult, liters: litersCar, toll: tollOf(r) },
+    ...extraCars.map(c => ({ name: c.place?.main || c.text || '¿?', people: c.people, km: c.route ? c.route.km * mult : 0, liters: c.route ? both(c.route) : 0, toll: c.route ? tollOf(c.route) : 0, missing: !c.route }))] : null;
   const liters = carsDetail ? carsDetail.reduce((s, c) => s + c.liters, 0) : litersCar * cars;
+  // Peajes: estimación (cada coche paga los suyos)
+  const toll = carsDetail ? carsDetail.reduce((s, c) => s + c.toll, 0) : tollOf(r) * cars;
   const fuel = { min: liters * num('pmin'), mid: liters * num('pmid'), max: liters * num('pmax') };
   const extra = extrasTotal();
-  const total = { min: fuel.min + extra, mid: fuel.mid + extra, max: fuel.max + extra };
-  return { km, sec, liters, litersCar, fuel, total, mult, cars, extra, carsDetail, per100: litersCar / ((r.km - r.ferryKm) * mult) * 100 };
+  const total = { min: fuel.min + extra + toll, mid: fuel.mid + extra + toll, max: fuel.max + extra + toll };
+  return { km, sec, liters, litersCar, fuel, total, mult, cars, extra, toll, carsDetail, per100: litersCar / ((r.km - r.ferryKm) * mult) * 100 };
 }
 
 // ---- Opciones de ruta ----
@@ -627,7 +698,7 @@ function render() {
       <div class="small">${fmtKm(oc.km)} · ${oc.liters.toFixed(1)} L${dl > 0.05 ? ` (+${dl.toFixed(1)})` : ''}</div>
       <div class="opt-p">${perLabel(oc.total.mid, true)}</div>
       <div class="small">${o.r.roads.join(' · ')}</div>
-      ${o.r.hasToll ? '<div class="tag">Tiene peajes</div>' : ''}
+      ${o.r.hasToll ? `<div class="tag">🛣️ Peajes ${$('inclTolls').checked ? '≈ ' + fmtEur(oc.toll) + ' (estimado)' : 'no sumados'}</div>` : ''}
     </button>`;
   }).join('');
 
@@ -639,14 +710,14 @@ function render() {
       <h3><span class="dot" style="background:${optColor(sel)}"></span>${optLabel(sel)}</h3>
       <div class="small">${c.mult === 2 ? 'Ida y vuelta' : 'Solo ida'}${c.cars > 1 ? ` · <b>${c.cars} coches</b> (total de todos)` : ''}</div>
       <div class="detail-grid">
-        <div><div class="big">${fmtEur(c.total.mid)}</div><div class="small">Total · ${fmtEur(c.total.min)} – ${fmtEur(c.total.max)}</div></div>
+        <div><div class="big">${fmtEur(c.total.mid)}</div><div class="small">Total · ${fmtEur(c.total.min)} – ${fmtEur(c.total.max)}</div>${c.toll > 0 ? `<div class="small" style="color:var(--accent)">Incluye ≈ ${fmtEur(c.toll)} de peajes <b>estimados</b></div>` : ''}</div>
         <div>${(() => { const sp = split(c.total.mid), lo = split(c.total.min), hi = split(c.total.max);
           return sp.w === 1
             ? `<div class="big" style="color:var(--accent)">${fmtEur(sp.pass)}</div><div class="small">Cada uno (${people}) · ${fmtEur(lo.pass)} – ${fmtEur(hi.pass)}</div>`
             : `<div class="big" style="color:var(--accent)">${fmtEur(sp.pass)}</div><div class="small">Cada pasajero · ${fmtEur(lo.pass)} – ${fmtEur(hi.pass)}</div><div style="margin-top:4px"><b>${fmtEur(sp.drv)}</b> <span class="small">cada conductor${sp.w === 0 ? ' (no paga)' : ' (la mitad)'}</span></div>`; })()}</div>
       </div>
       <hr>
-      ${c.carsDetail ? `<div class="cars-list">${c.carsDetail.map((x, i) => `<div class="kv"><span>🚗 Coche ${i + 1} · ${esc(x.name)} (${x.people} pers.)</span><span>${x.missing ? 'sin ruta' : `${fmtKm(x.km)} · ${x.liters.toFixed(1)} L · ${fmtEur(x.liters * num('pmid'))}`}</span></div>`).join('')}</div><hr>`
+      ${c.carsDetail ? `<div class="cars-list">${c.carsDetail.map((x, i) => `<div class="kv"><span>🚗 Coche ${i + 1} · ${esc(x.name)} (${x.people} pers.)</span><span>${x.missing ? 'sin ruta' : `${fmtKm(x.km)} · ${x.liters.toFixed(1)} L · ${fmtEur(x.liters * num('pmid'))}${x.toll > 0 ? ` + ≈${fmtEur(x.toll)} peajes` : ''}`}</span></div>`).join('')}</div><hr>`
         : c.cars > 1 ? `<div class="kv"><span>Por coche</span><span>${fmtEur(c.total.mid / c.cars)}</span></div>` : ''}
       ${state.via.length ? `<div class="kv"><span>Paradas</span><span>${state.via.map(v => esc(v.main)).join(' → ')}</span></div>` : ''}
       <div class="kv"><span>Distancia${c.carsDetail ? ' (coche 1)' : ''}</span><span>${fmtKm(c.km)}</span></div>
@@ -654,8 +725,11 @@ function render() {
       <div class="kv"><span>Combustible</span><span>${c.liters.toFixed(1)} L${c.cars > 1 && !c.carsDetail ? ` (${c.litersCar.toFixed(1)} L/coche)` : ''} · ${fmtEur(c.fuel.mid)}</span></div>
       <div class="kv"><span>Consumo estimado en esta ruta</span><span>${c.per100.toFixed(1)} L/100 km</span></div>
       <div class="kv"><span>Desnivel (subida)</span><span>${Math.round(r.up).toLocaleString('es-ES')} m</span></div>
+      ${c.toll > 0 ? `<div class="kv"><span>Peajes <b>(estimación)</b>${c.cars > 1 ? ` · ${c.cars} coches` : ''}</span><span>≈ ${fmtEur(c.toll)}</span></div>
+        <div class="small" style="margin-top:2px">${r.tolls.map(g => `${g.name}: ${fmtKm(g.km)} × ${g.rate.toFixed(3).replace('.', ',')} €/km ≈ ${fmtEur(g.km * g.rate)}${g.known ? '' : ' <i>(tarifa genérica)</i>'}${g.note ? ` <i>(${g.note})</i>` : ''}`).join('<br>')}${c.mult === 2 ? '<br>Por trayecto; ida y vuelta se cuenta dos veces.' : ''}</div>` : ''}
       ${c.extra > 0 ? `<div class="kv"><span>Otros gastos</span><span>${fmtEur(c.extra)}</span></div>` : ''}
-      ${r.hasToll ? `<div class="note">🛣️ Esta ruta tiene peajes (no están incluidos en el precio). Si quieres sumarlos, añádelos en <b>Otros gastos</b> o elige <b>🚫 Sin peajes</b>.</div>` : ''}
+      ${r.hasToll && $('inclTolls').checked ? `<div class="note">⚠️ <b>Los peajes son una estimación</b>: tarifas 2026 de cada autopista para turismos, repartidas por los km que haces. El precio real puede cambiar (telepeaje, horario, temporada, tramos). Si sabes cuánto es, desmarca «Sumar peajes estimados» y ponlo en <b>Otros gastos</b>.</div>` : ''}
+      ${r.hasToll && !$('inclTolls').checked ? `<div class="note">🛣️ Esta ruta tiene peajes y <b>no están sumados</b>. Márcalo en «Sumar peajes estimados» o ponlos en Otros gastos.</div>` : ''}
       ${r.ferries.length ? `<div class="note">⛴️ Incluye ferry: ${r.ferries.map(f => `${f.name} (${fmtKm(f.km)})`).join(', ')}. Añade el billete en <b>Otros gastos</b>.</div>` : ''}
       ${ecoSave > 0.3 ? `<div class="note eco">🍃 La ruta de menos consumo gasta ${ecoSave.toFixed(1)} L menos (${fmtEur(ecoSave * num('pmid'))}).</div>` : ''}
     </div>`;
@@ -867,6 +941,7 @@ function rebuild() {
 $('car').addEventListener('change', () => { applyCar(); rebuild(); });
 $('routePref').addEventListener('change', () => { if (state) { state.sel = pickDefault(); render(); } });
 $('driverMode').addEventListener('change', render);
+$('inclTolls').addEventListener('change', render);
 $('cons').addEventListener('input', () => { $('car').value = 'custom'; });
 ['loaded', 'aircon'].forEach(id => $(id).addEventListener('change', rebuild));
 $('fuel').addEventListener('change', () => {
@@ -892,6 +967,7 @@ function shareUrl() {
   if (ex) q.set('x', ex);
   SHARE_FIELDS.forEach(f => q.set(f, $(f).value));
   q.set('r', state.options[state.sel].keys[0]);
+  if (!$('inclTolls').checked) q.set('pj', '0');
   if (state.via.length) q.set('s', state.via.map(encPlace).join('|'));
   if (isMulti()) { q.set('mp', $('mainPeople').value); q.set('c', extraCars.filter(c => c.place).map(c => encPlace(c.place) + '~' + c.people).join('|')); }
   return location.href.split('#')[0] + '#' + q.toString();
@@ -901,12 +977,12 @@ function buildSummary(c, o, people) {
   const from = state.a.main || state.a.name.split(',')[0], to = state.b.main || state.b.name.split(',')[0];
   const lines = [
     `🚗 ${from} → ${to}${c.mult === 2 ? ' (ida y vuelta)' : ''}`,
-    `🗺️ Ruta: ${optLabel(o)}${o.r.hasToll ? ' (con peajes)' : ''}`,
+    `🗺️ Ruta: ${optLabel(o)}${o.r.hasToll ? (c.toll > 0 ? ' (con peajes, precio estimado)' : ' (con peajes, no sumados)') : ''}`,
     `📍 ${fmtKm(c.km)} · ⏱️ ${fmtTime(c.sec)} · ⛽ ${c.liters.toFixed(1)} L`,
     ...(state.via.length ? [`📍 Paradas: ${state.via.map(v => v.main).join(' → ')}`] : []),
     `👥 ${people} personas${c.cars > 1 ? `, ${c.cars} coches` : ''}`,
     ...(c.carsDetail ? c.carsDetail.map((x, i) => `   🚗 ${i + 1}: desde ${x.name} (${x.people}) · ${x.liters.toFixed(1)} L`) : []),
-    `⛽ Gasolina: ${fmtEur(c.fuel.mid)}${c.extra > 0 ? ` · 🅿️ Otros: ${fmtEur(c.extra)}` : ''}`,
+    `⛽ Gasolina: ${fmtEur(c.fuel.mid)}${c.toll > 0 ? ` · 🛣️ Peajes (estimado): ≈${fmtEur(c.toll)}` : ''}${c.extra > 0 ? ` · 🅿️ Otros: ${fmtEur(c.extra)}` : ''}`,
     `💶 Total: ${fmtEur(c.total.mid)} (${fmtEur(c.total.min)} – ${fmtEur(c.total.max)})`,
     ...(() => { const sp = split(c.total.mid); return sp.w === 1 ? [`👉 Cada uno: *${fmtEur(sp.pass)}*`]
       : [`👉 Cada pasajero: *${fmtEur(sp.pass)}*`, `🧑‍✈️ Cada conductor: ${sp.w === 0 ? 'no paga' : '*' + fmtEur(sp.drv) + '*'}`]; })(),
@@ -943,6 +1019,7 @@ function loadFromUrl() {
   if (q.get('x')) { extras = q.get('x').split('|').map(p => { const [n, v] = p.split('~'); return { n, v: parseFloat(v) || 0 }; }); drawExtras(); }
   ac.from.pick(o); ac.to.pick(d);
   pendingRoute = q.get('r');
+  $('inclTolls').checked = q.get('pj') !== '0';
   if (q.get('s')) { stops = q.get('s').split('|').map(decPlace).filter(Boolean).map(p => ({ text: p.main, place: p })); drawStops(); }
   if (q.has('c')) {
     $('multi').checked = true; $('mainPeople').value = q.get('mp') || 4;

@@ -3,7 +3,7 @@
 Calculadora de gastos de viaje en coche para ir con amigos:
 
 - Origen y destino con **autocompletado** mientras escribes (y búsqueda a fondo si no sale), o 📍 tu ubicación actual → km y tiempo de la ruta en coche.
-- **Varios coches**: si sois más que las plazas por coche (5 por defecto), calcula cuántos coches hacen falta y suma gasolina y peajes de todos.
+- **Varios coches**: si sois más que las plazas por coche (5 por defecto), calcula cuántos coches hacen falta y suma la gasolina de todos.
 - **Tipo de coche** (pequeño, compacto, SUV, furgoneta, híbrido…) para no tener que saber el consumo, con ajustes por coche cargado y aire acondicionado.
 - **Otros gastos** (parking, peajes, ferry…) que se suman y se reparten entre todos. Los ferris se detectan y no cuentan como gasolina.
 - **Elegir puntos en el mapa** con un clic.
